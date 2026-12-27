@@ -47,6 +47,8 @@ header h1{color:#fff}header p{font-size:.85rem;opacity:.8}
 summary{font-weight:700}
 .vote{display:flex;gap:6px;margin:4px 0 8px}
 .vote button{flex:1;white-space:normal;padding:6px}
+#search{width:100%;font:inherit;margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}
+#search[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -62,6 +64,7 @@ summary{font-weight:700}
 <nav id="leagues" aria-label="League"></nav>
 <nav id="views" aria-label="View"></nav>
 <nav id="days" aria-label="Day"></nav>
+<input id="search" type="search" placeholder="Search team" aria-label="Search team">
 <p id="note" role="status"></p>
 <main id="list"></main>
 <script>
@@ -280,7 +283,11 @@ function draw(events){
   events.sort((a,b)=>isFav(b)-isFav(a)||rank[a.status.type.state]-rank[b.status.type.state]||(a.order||0)-(b.order||0)||a.date.localeCompare(b.date));
   $('list').textContent='';
   let last='';
-  for(const ev of events){
+  const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const q=plain($('search').value.trim());
+  const found=events.filter(ev=>!q||sidesOf(ev).some(c=>plain(c.team.displayName+' '+(c.team.shortDisplayName||'')).includes(q)));
+  if(q&&events.length&&!found.length)$('list').append(el('div','tag','No team found. Try All, or another day.'));
+  for(const ev of found){
     const state=ev.status.type.state;
     if(ev.league&&ev.league!==last)$('list').append(el('div','tag',last=ev.league));
     const row=el('div','match'+(state==='in'?' live':''));
@@ -381,6 +388,7 @@ function render(){
   tabs($('views'),VIEWS,view,k=>{view=k;render();});
   tabs($('days'),DAYS,day,k=>{day=k;render();});
   $('days').hidden=view!=='matches';
+  $('search').hidden=view==='table'||view==='scorers';
   $('leagues').hidden=view==='live';
   const bell=el('button','',alerts?'🔔 Alerts on':'🔕 Alerts off');
   bell.setAttribute('aria-pressed',alerts);
@@ -398,6 +406,7 @@ async function loadTip(){
 loadTip();
 loadExtra();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+$('search').oninput=()=>draw(shown);
 render();
 let tick=0;
 setInterval(()=>{if(!document.hidden&&(league!=='all'||view==='live'||++tick%2===0))load(false);},30000);
