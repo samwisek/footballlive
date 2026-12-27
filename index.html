@@ -33,10 +33,26 @@ button[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);colo
 table{width:100%;border-collapse:collapse;background:var(--card);font-size:.9rem;margin-bottom:12px}
 td,th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:right}
 td:nth-child(2),th:nth-child(2){text-align:left}
+header{background:linear-gradient(135deg,#0f5c38,#083521);color:#fff;margin:-14px -14px 12px;padding:18px 16px}
+header h1{color:#fff}header p{font-size:.85rem;opacity:.8}
+#tipbox{background:var(--card);border:2px solid #e9b308;border-radius:14px;padding:14px}
+#tipbox h2{font-size:1rem}
+#tip{font-size:1.1rem;font-weight:700;padding:6px 0 10px;white-space:pre-line}
+#tipbox a{display:block;text-align:center;background:#0b7a3e;color:#fff;font-weight:700;padding:11px;border-radius:10px;text-decoration:none}
+#tipbox small{display:block;color:var(--mute);padding-top:8px}
+.match{border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.stat{display:grid;grid-template-columns:48px 1fr 48px;text-align:center;padding:3px 0}
+.extra h3{font-size:.9rem;margin:10px 0 4px}
 </style>
 </head>
 <body>
-<h1>Live Scores</h1>
+<header><h1>⚽ Live Scores</h1><p>Kickoff times in Uganda time</p></header>
+<section id="tipbox">
+<h2>Free tip of the day</h2>
+<p id="tip">Today’s free tip is coming soon.</p>
+<a href="https://wa.me/256794613663?text=Hello%2C%20I%20want%20VIP%20tips" target="_blank" rel="noopener">Get VIP tips on WhatsApp</a>
+<small>18+ only. No tip is guaranteed. Bet only what you can afford to lose.</small>
+</section>
 <nav id="leagues" aria-label="League"></nav>
 <nav id="views" aria-label="View"></nav>
 <nav id="days" aria-label="Day"></nav>
@@ -64,14 +80,69 @@ function tabs(box,items,current,pick){
     box.append(b);
   }
 }
-const VIEWS=[['matches','Matches'],['live','All live'],['table','Table']];
+const VIEWS=[['matches','Matches'],['live','All live'],['table','Table'],['scorers','Top scorers']];
 let view='matches',alerts=false,audio,scores={},open=new Set(),shown=[],favs=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('favs'))||[]);}catch(e){}
 const api='https://site.api.espn.com/apis/';
-async function get(url){
-  const r=await fetch(api+url);
-  if(!r.ok)throw new Error(r.status);
-  return r.json();
+let savedAt='';
+const info={};
+async function get(url,keep=true){
+  try{
+    const r=await fetch(api+url);
+    if(!r.ok)throw new Error(r.status);
+    const data=await r.json();
+    if(keep)try{localStorage.setItem('c:'+url,JSON.stringify({t:Date.now(),data}));}catch(e){}
+    return data;
+  }catch(err){
+    let old;
+    try{old=keep&&view!=='live'&&JSON.parse(localStorage.getItem('c:'+url));}catch(e){}
+    if(!old)throw err;
+    savedAt=new Date(old.t).toLocaleString('en-GB',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'});
+    return old.data;
+  }
+}
+const status=()=>savedAt?'Offline. Showing scores saved on '+savedAt+'.':'Updated '+stamp()+'.';
+async function loadInfo(ev){
+  info[ev.id]??=null;
+  try{info[ev.id]=await get(`site/v2/sports/soccer/${ev.lid}/summary?event=${ev.id}`,false);}
+  catch(e){info[ev.id]??={failed:true};}
+  if(view==='matches'||view==='live')draw(shown);
+}
+function extras(box,ev,sides){
+  if(!(ev.id in info))loadInfo(ev);
+  const d=info[ev.id];
+  if(!d){box.append(el('div','','Loading stats and lineups…'));return;}
+  if(d.failed){box.append(el('div','','Stats and lineups did not load.'));return;}
+  const teamStats=sides.map(c=>d.boxscore?.teams?.find(t=>t.team.id===c.team.id)?.statistics||[]);
+  const wanted={possessionPct:'Possession %',totalShots:'Shots',shotsOnTarget:'On target',wonCorners:'Corners',foulsCommitted:'Fouls'};
+  if(ev.status.type.state!=='pre')for(const [key,label] of Object.entries(wanted)){
+    const v=teamStats.map(list=>list.find(x=>x.name===key)?.displayValue);
+    if(v.every(x=>x===undefined))continue;
+    const row=el('div','stat');
+    row.append(el('b','',v[0]??'-'),el('span','',label),el('b','',v[1]??'-'));
+    box.append(row);
+  }
+  let any=false;
+  for(const c of sides){
+    const starters=d.rosters?.find(r=>r.team.id===c.team.id)?.roster?.filter(p=>p.starter)||[];
+    if(!starters.length)continue;
+    any=true;
+    box.append(el('h3','',c.team.displayName+' lineup'),el('div','',starters.map(p=>`${p.jersey||''} ${p.athlete.displayName}`).join(', ')));
+  }
+  if(!any)box.append(el('div','','Lineups are not available yet.'));
+}
+function drawScorers(data){
+  $('list').textContent='';
+  const list=data.stats?.find(x=>x.name==='goalsLeaders')?.leaders||[];
+  const t=el('table');
+  list.slice(0,20).forEach((p,i)=>{
+    const tr=el('tr');
+    const team=p.athlete.team?.displayName;
+    for(const v of [i+1,p.athlete.displayName+(team?', '+team:''),p.value])tr.append(el('td','',v));
+    t.append(tr);
+  });
+  $('list').append(t);
+  $('note').textContent=list.length?status():'No scorer list for this competition right now.';
 }
 const stamp=()=>new Date().toLocaleTimeString('en-GB',{timeZone:TZ});
 const sidesOf=ev=>[...ev.competitions[0].competitors].sort(a=>a.homeAway==='home'?-1:1);
@@ -111,6 +182,7 @@ function details(ev,sides){
   share.href='https://wa.me/?text='+encodeURIComponent(text+'\n'+location.href);
   share.target='_blank';share.rel='noopener';
   share.onclick=e=>e.stopPropagation();
+  extras(box,ev,sides);
   box.append(share);
   return box;
 }
@@ -167,10 +239,12 @@ function drawTable(data){
     });
     $('list').append(t);
   }
-  $('note').textContent=groups.length?'Updated '+stamp():'No table for this competition right now.';
+  $('note').textContent=groups.length?status():'No table for this competition right now.';
 }
 async function load(clear){
   const mine=++request;
+  savedAt='';
+  if(clear)shown=[];
   if(clear){$('list').textContent='';$('note').textContent='Loading…';}
   try{
     if(view==='table'){
@@ -178,22 +252,28 @@ async function load(clear){
       if(mine===request)drawTable(data);
       return;
     }
+    if(view==='scorers'){
+      const data=await get(`site/v2/sports/soccer/${league}/statistics`);
+      if(mine===request)drawScorers(data);
+      return;
+    }
     let events,failed=0;
     const path=id=>`site/v2/sports/soccer/${id}/scoreboard`;
     if(view==='live'){
       const all=await Promise.allSettled(LEAGUES.map(async([id,name])=>
-        ((await get(path(id))).events||[]).filter(e=>e.status.type.state==='in').map(e=>({...e,league:name}))));
+        ((await get(path(id))).events||[]).filter(e=>e.status.type.state==='in').map(e=>({...e,league:name,lid:id}))));
       failed=all.filter(r=>r.status==='rejected').length;
       if(failed===all.length)throw new Error('offline');
       events=all.flatMap(r=>r.value||[]);
     }else{
       const date=new Date(Date.now()+day*864e5).toLocaleDateString('en-CA',{timeZone:TZ}).replaceAll('-','');
-      events=(await get(path(league)+'?dates='+date)).events||[];
+      events=((await get(path(league)+'?dates='+date)).events||[]).map(e=>({...e,lid:league}));
     }
     if(mine!==request)return;
     checkGoals(events);
     draw(events);
-    $('note').textContent=(events.length?'Updated '+stamp()+'. Tap a match for details.':view==='live'?'No live matches right now.':'No matches in this league on this day.')
+    events.filter(e=>open.has(e.id)&&e.status.type.state!=='post').forEach(loadInfo);
+    $('note').textContent=(events.length?status()+' Tap a match for details.':view==='live'?'No live matches right now.':'No matches in this league on this day.')
       +(failed?` ${failed} leagues did not load.`:'');
   }catch(e){
     if(mine===request)$('note').textContent='Could not get scores. Check your internet; trying again shortly.';
@@ -211,6 +291,15 @@ function render(){
   $('views').append(bell);
   load(true);
 }
+async function loadTip(){
+  try{
+    const t=await (await fetch('tip.json',{cache:'no-store'})).json();
+    const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+    if(t.date===today&&t.tip)$('tip').textContent=`${t.match}\n${t.tip}${t.odds?' @ '+t.odds:''}`;
+  }catch(e){}
+}
+loadTip();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
 setInterval(()=>{if(!document.hidden)load(false);},30000);
 </script>
