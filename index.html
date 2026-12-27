@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Scores</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3ef;--card:#fff;--ink:#10241a;--mute:#5d7266;--line:#d5e0d9;--top:#0b5d36;--live:#c8102e}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1812;--card:#14251c;--ink:#e7f1eb;--mute:#93a99d;--line:#24392d;--top:#0f4a2e;--live:#ff5468}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+header{background:var(--top);color:#fff;padding:14px 16px;position:sticky;top:0}
+h1{font-size:22px}
+#updated{font-size:13px;opacity:.85}
+nav{display:flex;gap:8px;margin-top:10px}
+button{flex:1;padding:9px;border:1px solid #ffffff66;border-radius:6px;background:none;color:#fff;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:#0b5d36;font-weight:700}
+main{max-width:640px;margin:auto;padding:0 12px 30px}
+h2{font-size:14px;margin:18px 2px 6px;color:var(--mute)}
+.match{display:grid;grid-template-columns:58px 1fr auto;gap:2px 10px;align-items:center;background:var(--card);border-bottom:1px solid var(--line);padding:10px}
+.time{grid-row:span 2;font-size:13px;color:var(--mute)}
+.live .time,.live .score{color:var(--live);font-weight:700}
+.score{font-size:18px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+#msg{padding:30px 10px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Live Scores</h1>
+  <div id="updated">Loading…</div>
+  <nav>
+    <button data-f="all" aria-pressed="true">Today</button>
+    <button data-f="in" aria-pressed="false">Live</button>
+    <button data-f="post" aria-pressed="false">Finished</button>
+  </nav>
+</header>
+<main><div id="list"></div><div id="msg">Loading games…</div></main>
+<script>
+const LEAGUES = {
+  "eng.1":"Premier League","esp.1":"La Liga","ita.1":"Serie A",
+  "ger.1":"Bundesliga","fra.1":"Ligue 1","uefa.champions":"Champions League",
+  "uefa.europa":"Europa League","caf.champions":"CAF Champions League"
+};
+let data = [], filter = "all";
+
+const ymd = d => d.toISOString().slice(0,10).replaceAll("-","");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function load(){
+  const now = Date.now();
+  const range = ymd(new Date(now-864e5)) + "-" + ymd(new Date(now+864e5));
+  const today = new Date().toDateString();
+  const results = await Promise.allSettled(Object.entries(LEAGUES).map(async ([id,name]) => {
+    const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${id}/scoreboard?dates=${range}&limit=100`);
+    if(!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    return {name, games:(j.events||[]).filter(e =>
+      e.status.type.state === "in" || new Date(e.date).toDateString() === today)};
+  }));
+  const good = results.filter(r => r.status === "fulfilled").map(r => r.value);
+  const el = document.getElementById("updated");
+  if(!good.length){
+    el.textContent = "Could not update. Check your internet.";
+    if(!data.length) document.getElementById("msg").textContent = "No scores yet. Trying again in 30 seconds.";
+    return;
+  }
+  data = good;
+  el.textContent = "Updated " + new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  draw();
+}
+
+function row(e){
+  const teams = e.competitions[0].competitors;
+  const home = teams.find(t => t.homeAway === "home");
+  const away = teams.find(t => t.homeAway === "away");
+  const {state, shortDetail} = e.status.type;
+  const time = state === "pre"
+    ? new Date(e.date).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})
+    : shortDetail;
+  const score = t => state === "pre" ? "" : esc(t.score);
+  return `<div class="match ${state==="in"?"live":""}">
+    <span class="time">${esc(time)}</span>
+    <span>${esc(home.team.displayName)}</span><span class="score">${score(home)}</span>
+    <span>${esc(away.team.displayName)}</span><span class="score">${score(away)}</span>
+  </div>`;
+}
+
+function draw(){
+  let html = "";
+  for(const league of data){
+    const games = league.games
+      .filter(e => filter === "all" || e.status.type.state === filter)
+      .sort((a,b) => new Date(a.date) - new Date(b.date));
+    if(games.length) html += `<h2>${league.name}</h2>` + games.map(row).join("");
+  }
+  document.getElementById("list").innerHTML = html;
+  document.getElementById("msg").textContent = html ? "" :
+    filter === "in" ? "No games are live right now." :
+    filter === "post" ? "No games have finished yet today." : "No games today in these leagues.";
+}
+
+document.querySelectorAll("button").forEach(b => b.onclick = () => {
+  filter = b.dataset.f;
+  document.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  if(data.length) draw();
+});
+
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
