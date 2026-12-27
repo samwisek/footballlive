@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live Scores</title>
+<title>GoalPulse</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#0f5c38">
@@ -90,11 +90,21 @@ nav button[aria-pressed=true]{color:#fff;background:#0b7a45;border-color:#0b7a45
 .star.on{color:var(--gold)}
 table{border-radius:14px;overflow:hidden}
 th{color:var(--mute);font-size:.75rem}
+header{display:flex;align-items:center;gap:12px}
+header img{border-radius:14px}
+header h1 span{color:#f5c542}
+#bell{margin-left:auto;background:#ffffff1f;border:0;color:#fff;border-radius:50%;width:42px;height:42px;padding:0}
+body{padding-bottom:90px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+#bar button{flex:1;border:0;background:none;box-shadow:none;color:var(--mute);font-size:.75rem;padding:6px 0;white-space:pre-line;line-height:1.5}
+#bar button[aria-pressed=true]{background:none;box-shadow:none;color:var(--pitch)}
+#views[hidden],#leagues[hidden],#days[hidden],#tipspage[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 </head>
 <body>
-<header><h1>⚽ Live Scores</h1><p>Kickoff times in Uganda time</p></header>
+<header><img src="icon-192.png" alt="" width="46" height="46"><div><h1>Goal<span>Pulse</span></h1><p>Live scores and tips, Uganda time</p></div><button id="bell" aria-label="Goal alerts">🔕</button></header>
+<div id="tipspage" hidden>
 <section id="tipbox">
 <h2>Free tip of the day</h2>
 <p id="tip">Today’s free tip is coming soon.</p>
@@ -103,12 +113,14 @@ th{color:var(--mute);font-size:.75rem}
 </section>
 <details class="panel"><summary>Today’s bet slip</summary><div id="slip">No slip yet today.</div></details>
 <details class="panel"><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
+</div>
 <nav id="leagues" aria-label="League"></nav>
 <nav id="views" aria-label="View"></nav>
 <nav id="days" aria-label="Day"></nav>
 <input id="search" type="search" placeholder="Search team" aria-label="Search team">
 <p id="note" role="status"></p>
 <main id="list"></main>
+<nav id="bar" aria-label="Main menu"></nav>
 <script>
 const TZ='Africa/Kampala';
 const LEAGUES=[['all','All'],['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League'],['uefa.europa.conf','Conference League'],['eng.2','Championship'],['eng.fa','FA Cup'],['eng.league_cup','Carabao Cup'],['esp.copa_del_rey','Copa del Rey'],['ned.1','Netherlands'],['por.1','Portugal'],['tur.1','Turkey'],['bel.1','Belgium'],['sco.1','Scotland'],['caf.nations','AFCON'],['caf.confed','CAF Confederation Cup'],['rsa.1','South Africa'],['usa.1','MLS'],['mex.1','Mexico'],['bra.1','Brazil'],['arg.1','Argentina']];
@@ -131,7 +143,8 @@ function tabs(box,items,current,pick){
     box.append(b);
   }
 }
-const VIEWS=[['matches','Matches'],['live','All live'],['table','Table'],['scorers','Top scorers']];
+const VIEWS=[['table','Table'],['scorers','Top scorers']];
+const BAR=[['matches','⚽\nMatches'],['live','🔴\nLive'],['tips','🎯\nTips'],['table','📊\nTables']];
 let view='matches',alerts=false,audio,scores={},open=new Set(),shown=[],favs=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('favs'))||[]);}catch(e){}
 const api='https://site.api.espn.com/apis/';
@@ -383,6 +396,7 @@ async function load(clear){
   const mine=++request;
   savedAt='';
   if(clear)shown=[];
+  if(view==='tips')return;
   if(clear){$('list').textContent='';$('note').textContent='Loading…';}
   try{
     if(league==='all'&&(view==='table'||view==='scorers')){
@@ -426,18 +440,23 @@ async function load(clear){
   }
 }
 function render(){
-  tabs($('leagues'),LEAGUES,league,k=>{league=k;if(view==='live')view='matches';render();});
+  const tables=view==='table'||view==='scorers',tips=view==='tips';
+  if(tables&&league==='all')league='eng.1';
+  tabs($('leagues'),tables?LEAGUES.slice(1):LEAGUES,league,k=>{league=k;render();});
   tabs($('views'),VIEWS,view,k=>{view=k;render();});
   tabs($('days'),DAYS,day,k=>{day=k;render();});
+  tabs($('bar'),BAR,view==='scorers'?'table':view,k=>{view=k;if(k==='matches')league='all';scrollTo(0,0);render();});
+  $('tipspage').hidden=!tips;
+  $('leagues').hidden=view==='live'||tips;
+  $('views').hidden=!tables;
   $('days').hidden=view!=='matches';
-  $('search').hidden=view==='table'||view==='scorers';
-  $('leagues').hidden=view==='live';
-  const bell=el('button','',alerts?'🔔 Alerts on':'🔕 Alerts off');
-  bell.setAttribute('aria-pressed',alerts);
-  bell.onclick=()=>{alerts=!alerts;if(alerts){audio??=new AudioContext();audio.resume();beep();}render();};
-  $('views').append(bell);
+  $('search').hidden=tables||tips;
+  $('note').hidden=$('list').hidden=tips;
+  $('bell').textContent=alerts?'🔔':'🔕';
+  $('bell').setAttribute('aria-pressed',alerts);
   load(true);
 }
+$('bell').onclick=()=>{alerts=!alerts;if(alerts){audio??=new AudioContext();audio.resume();beep();}render();};
 async function loadTip(){
   try{
     const t=await (await fetch('tip.json',{cache:'no-store'})).json();
