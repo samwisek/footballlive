@@ -43,6 +43,10 @@ header h1{color:#fff}header p{font-size:.85rem;opacity:.8}
 .match{border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
 .stat{display:grid;grid-template-columns:48px 1fr 48px;text-align:center;padding:3px 0}
 .extra h3{font-size:.9rem;margin:10px 0 4px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
+summary{font-weight:700}
+.vote{display:flex;gap:6px;margin:4px 0 8px}
+.vote button{flex:1;white-space:normal;padding:6px}
 </style>
 </head>
 <body>
@@ -53,6 +57,8 @@ header h1{color:#fff}header p{font-size:.85rem;opacity:.8}
 <a href="https://wa.me/256794613663?text=Hello%2C%20I%20want%20VIP%20tips" target="_blank" rel="noopener">Get VIP tips on WhatsApp</a>
 <small>18+ only. No tip is guaranteed. Bet only what you can afford to lose.</small>
 </section>
+<details class="panel"><summary>Today’s bet slip</summary><div id="slip">No slip yet today.</div></details>
+<details class="panel"><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
 <nav id="leagues" aria-label="League"></nav>
 <nav id="views" aria-label="View"></nav>
 <nav id="days" aria-label="Day"></nav>
@@ -108,7 +114,81 @@ async function loadInfo(ev){
   catch(e){info[ev.id]??={failed:true};}
   if(view==='matches'||view==='live')draw(shown);
 }
+const VOTE_DB=''; // your Firebase Realtime Database URL
+let odds=[];
+const votes={};
+const norm=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(fc|afc|cf|sc|ac|as)\b/g,'').replace(/[^a-z0-9]/g,'');
+const same=(a,b)=>norm(a).includes(norm(b))||norm(b).includes(norm(a));
+function chances(box,ev,sides){
+  const g=odds.find(o=>Math.abs(new Date(o.start)-new Date(ev.date))<72e5&&same(o.home,sides[0].team.displayName)&&same(o.away,sides[1].team.displayName));
+  if(!g)return;
+  box.append(el('h3','','Pre-match chances (from bookmaker odds)'),el('div','',`${sides[0].team.shortDisplayName} ${g.p[0]}% · Draw ${g.p[1]}% · ${sides[1].team.shortDisplayName} ${g.p[2]}%`));
+}
+async function loadVotes(id){
+  votes[id]={};
+  try{votes[id]=await (await fetch(`${VOTE_DB}/votes/${id}.json`)).json()||{};draw(shown);}catch(e){}
+}
+function voting(box,ev,sides){
+  if(!VOTE_DB)return;
+  if(!votes[ev.id])loadVotes(ev.id);
+  let me,mine;
+  try{
+    me=localStorage.getItem('voter')||Math.random().toString(36).slice(2);
+    localStorage.setItem('voter',me);
+  }catch(e){return;}
+  mine=votes[ev.id]?.[me];
+  const all=Object.values(votes[ev.id]||{});
+  const before=ev.status.type.state==='pre';
+  box.append(el('h3','',`Fan vote (${all.length})`));
+  const row=el('div','vote');
+  [['h',sides[0].team.shortDisplayName],['d','Draw'],['a',sides[1].team.shortDisplayName]].forEach(([key,label])=>{
+    const pct=all.length?Math.round(all.filter(v=>v===key).length*100/all.length):0;
+    const b=el('button','',mine||!before?`${label} ${pct}%`:label);
+    b.setAttribute('aria-pressed',mine===key);
+    b.onclick=async e=>{
+      e.stopPropagation();
+      if(mine||!before)return;
+      try{
+        const r=await fetch(`${VOTE_DB}/votes/${ev.id}/${me}.json`,{method:'PUT',body:JSON.stringify(key)});
+        if(r.ok)loadVotes(ev.id);
+      }catch(x){}
+    };
+    row.append(b);
+  });
+  box.append(row);
+}
+function history(box,d,sides){
+  for(const c of sides){
+    const g=(d.lastFiveGames||d.boxscore?.form||[]).find(f=>f.team?.id===c.team.id);
+    const form=g?.events?.map(x=>x.gameResult).filter(Boolean).join(' ');
+    if(form)box.append(el('div','',`${c.team.shortDisplayName} last games: ${form}`));
+  }
+  const h=d.headToHeadGames?.[0];
+  if(!h?.events?.length)return;
+  box.append(el('h3','',`Head to head (${h.team?.displayName||''})`));
+  for(const x of h.events.slice(0,5))box.append(el('div','',`${(x.gameDate||'').slice(0,10)}: ${x.gameResult||''} ${x.score||''} against ${x.opponent?.displayName||''}`));
+}
+async function loadExtra(){
+  const file=async n=>{try{return await (await fetch(n,{cache:'no-store'})).json();}catch(e){return null;}};
+  const [o,slip,res]=await Promise.all(['odds.json','slip.json','results.json'].map(file));
+  odds=o||[];
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+  if(slip?.date===today&&slip.picks.length){
+    $('slip').textContent='';
+    for(const p of slip.picks)$('slip').append(el('div','',`${p.match}: ${p.tip} @ ${p.odds}`));
+    $('slip').append(el('b','',`Total odds ${slip.total}. All picks must win.`));
+  }
+  if(res?.length){
+    $('results').textContent='';
+    const count=r=>res.filter(x=>x.result===r).length;
+    $('results').append(el('b','',`Won ${count('won')} · Lost ${count('lost')}`));
+    const mark={won:'✅',lost:'❌',pending:'⏳'};
+    for(const x of res.slice(-30).reverse())$('results').append(el('div','',`${mark[x.result]||'❔'} ${x.date} ${x.match}: ${x.team} @ ${x.odds}`));
+  }
+}
 function extras(box,ev,sides){
+  chances(box,ev,sides);
+  voting(box,ev,sides);
   if(!(ev.id in info))loadInfo(ev);
   const d=info[ev.id];
   if(!d){box.append(el('div','','Loading stats and lineups…'));return;}
@@ -122,6 +202,7 @@ function extras(box,ev,sides){
     row.append(el('b','',v[0]??'-'),el('span','',label),el('b','',v[1]??'-'));
     box.append(row);
   }
+  history(box,d,sides);
   let any=false;
   for(const c of sides){
     const starters=d.rosters?.find(r=>r.team.id===c.team.id)?.roster?.filter(p=>p.starter)||[];
@@ -299,6 +380,7 @@ async function loadTip(){
   }catch(e){}
 }
 loadTip();
+loadExtra();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
 setInterval(()=>{if(!document.hidden)load(false);},30000);
