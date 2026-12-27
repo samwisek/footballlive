@@ -4,12 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Scores</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0f5c38">
 <style>
 :root{--bg:#eef3ef;--card:#fff;--ink:#10231a;--mute:#5d6f65;--line:#d6e0d9;--pitch:#0f5c38;--live:#c8102e;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0c1712;--card:#14241c;--ink:#e8f1ec;--mute:#93a89c;--line:#24382d;--pitch:#3fbf7f;--live:#ff5a6e;color-scheme:dark}}
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;max-width:560px;margin:auto;padding:14px}
 h1{font-size:1.5rem;color:var(--pitch)}
+nav[hidden]{display:none}
 nav{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px}
 button{font:inherit;white-space:nowrap;padding:8px 14px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}
 button[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);color:var(--bg);font-weight:700}
@@ -19,12 +23,22 @@ button[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);colo
 .live .when{color:var(--live);font-weight:700}
 .team{display:flex;align-items:center;gap:8px;padding:2px 0}
 .team img{width:22px;height:22px}
-.team b{margin-left:auto;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.team b{min-width:1ch;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.team span{flex:1}
+.star{border:0;background:none;padding:0 4px;color:var(--mute)}
+.star.on{color:var(--pitch)}
+.extra{grid-column:1/-1;font-size:.85rem;border-top:1px solid var(--line);padding-top:8px}
+.extra a{display:inline-block;margin-top:8px;color:var(--pitch);font-weight:700}
+.tag{font-size:.8rem;color:var(--mute);margin-top:10px}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:.9rem;margin-bottom:12px}
+td,th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:right}
+td:nth-child(2),th:nth-child(2){text-align:left}
 </style>
 </head>
 <body>
 <h1>Live Scores</h1>
 <nav id="leagues" aria-label="League"></nav>
+<nav id="views" aria-label="View"></nav>
 <nav id="days" aria-label="Day"></nav>
 <p id="note" role="status"></p>
 <main id="list"></main>
@@ -50,49 +64,151 @@ function tabs(box,items,current,pick){
     box.append(b);
   }
 }
+const VIEWS=[['matches','Matches'],['live','All live'],['table','Table']];
+let view='matches',alerts=false,audio,scores={},open=new Set(),shown=[],favs=new Set();
+try{favs=new Set(JSON.parse(localStorage.getItem('favs'))||[]);}catch(e){}
+const api='https://site.api.espn.com/apis/';
+async function get(url){
+  const r=await fetch(api+url);
+  if(!r.ok)throw new Error(r.status);
+  return r.json();
+}
+const stamp=()=>new Date().toLocaleTimeString('en-GB',{timeZone:TZ});
+const sidesOf=ev=>[...ev.competitions[0].competitors].sort(a=>a.homeAway==='home'?-1:1);
+const isFav=ev=>sidesOf(ev).some(c=>favs.has(c.team.id));
+
+function beep(){
+  navigator.vibrate?.([300,100,300]);
+  if(!audio)return;
+  const o=audio.createOscillator();
+  o.frequency.value=880;o.connect(audio.destination);
+  o.start();o.stop(audio.currentTime+.6);
+}
+function checkGoals(events){
+  let goal=false;
+  for(const ev of events){
+    const total=sidesOf(ev).reduce((n,c)=>n+Number(c.score||0),0);
+    if(ev.status.type.state==='in'&&total>scores[ev.id])goal=true;
+    scores[ev.id]=total;
+  }
+  if(goal&&alerts)beep();
+}
+function details(ev,sides){
+  const box=el('div','extra');
+  const items=(ev.competitions[0].details||[]).filter(d=>d.scoringPlay||d.redCard||d.yellowCard);
+  for(const d of items){
+    const icon=d.redCard?'🟥':d.yellowCard?'🟨':'⚽';
+    const team=sides.find(c=>c.team.id===d.team?.id);
+    const note=d.ownGoal?' (own goal)':d.penaltyKick?' (penalty)':'';
+    box.append(el('div','',`${d.clock?.displayValue||''} ${icon} ${d.athletesInvolved?.[0]?.displayName||d.type?.text||''}${note}, ${team?.team.shortDisplayName||''}`));
+  }
+  if(!items.length)box.append(el('div','','No goals or cards to show.'));
+  const state=ev.status.type.state;
+  const text=state==='pre'
+    ?`${sides[0].team.displayName} vs ${sides[1].team.displayName}, ${new Date(ev.date).toLocaleString('en-GB',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'})}`
+    :`${sides[0].team.displayName} ${sides[0].score}-${sides[1].score} ${sides[1].team.displayName} (${ev.status.type.shortDetail})`;
+  const share=el('a','','Share on WhatsApp');
+  share.href='https://wa.me/?text='+encodeURIComponent(text+'\n'+location.href);
+  share.target='_blank';share.rel='noopener';
+  share.onclick=e=>e.stopPropagation();
+  box.append(share);
+  return box;
+}
 function draw(events){
+  shown=events;
   const rank={in:0,pre:1,post:2};
-  events.sort((a,b)=>rank[a.status.type.state]-rank[b.status.type.state]||a.date.localeCompare(b.date));
+  events.sort((a,b)=>isFav(b)-isFav(a)||rank[a.status.type.state]-rank[b.status.type.state]||a.date.localeCompare(b.date));
   $('list').textContent='';
   for(const ev of events){
     const state=ev.status.type.state;
+    if(ev.league)$('list').append(el('div','tag',ev.league));
     const row=el('div','match'+(state==='in'?' live':''));
+    row.onclick=()=>{open.has(ev.id)?open.delete(ev.id):open.add(ev.id);draw(shown);};
     const when=ev.status.type.name==='STATUS_SCHEDULED'
       ?new Date(ev.date).toLocaleTimeString('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'})
       :ev.status.type.shortDetail;
     const teams=el('div');
-    const sides=[...ev.competitions[0].competitors].sort(a=>a.homeAway==='home'?-1:1);
+    const sides=sidesOf(ev);
     for(const c of sides){
       const line=el('div','team');
+      const id=c.team.id,on=favs.has(id);
+      const star=el('button','star'+(on?' on':''),on?'★':'☆');
+      star.setAttribute('aria-label','Favourite '+c.team.displayName);
+      star.onclick=e=>{
+        e.stopPropagation();
+        on?favs.delete(id):favs.add(id);
+        try{localStorage.setItem('favs',JSON.stringify([...favs]));}catch(x){}
+        draw(shown);
+      };
+      line.append(star);
       if(c.team.logo){const img=el('img');img.src=c.team.logo;img.alt='';line.append(img);}
-      line.append(el('span','',c.team.shortDisplayName||c.team.displayName));
-      line.append(el('b','',state==='pre'?'':c.score));
+      line.append(el('span','',c.team.shortDisplayName||c.team.displayName),el('b','',state==='pre'?'':c.score));
       teams.append(line);
     }
     row.append(el('div','when',when),teams);
+    if(open.has(ev.id))row.append(details(ev,sides));
     $('list').append(row);
   }
+}
+function drawTable(data){
+  $('list').textContent='';
+  const groups=data.children||[];
+  for(const g of groups){
+    if(groups.length>1)$('list').append(el('div','tag',g.name));
+    const stat=(e,n)=>e.stats.find(s=>s.name===n)?.value??0;
+    const t=el('table');
+    const head=el('tr');
+    for(const h of ['#','Team','P','GD','Pts'])head.append(el('th','',h));
+    t.append(head);
+    [...g.standings.entries].sort((a,b)=>stat(a,'rank')-stat(b,'rank')).forEach((e,i)=>{
+      const tr=el('tr');
+      for(const v of [i+1,e.team.shortDisplayName||e.team.displayName,stat(e,'gamesPlayed'),stat(e,'pointDifferential'),stat(e,'points')])tr.append(el('td','',v));
+      t.append(tr);
+    });
+    $('list').append(t);
+  }
+  $('note').textContent=groups.length?'Updated '+stamp():'No table for this competition right now.';
 }
 async function load(clear){
   const mine=++request;
   if(clear){$('list').textContent='';$('note').textContent='Loading…';}
-  const date=new Date(Date.now()+day*864e5).toLocaleDateString('en-CA',{timeZone:TZ}).replaceAll('-','');
   try{
-    const res=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/scoreboard?dates=${date}`);
-    if(!res.ok)throw new Error(res.status);
-    const events=(await res.json()).events||[];
+    if(view==='table'){
+      const data=await get(`v2/sports/soccer/${league}/standings`);
+      if(mine===request)drawTable(data);
+      return;
+    }
+    let events,failed=0;
+    const path=id=>`site/v2/sports/soccer/${id}/scoreboard`;
+    if(view==='live'){
+      const all=await Promise.allSettled(LEAGUES.map(async([id,name])=>
+        ((await get(path(id))).events||[]).filter(e=>e.status.type.state==='in').map(e=>({...e,league:name}))));
+      failed=all.filter(r=>r.status==='rejected').length;
+      if(failed===all.length)throw new Error('offline');
+      events=all.flatMap(r=>r.value||[]);
+    }else{
+      const date=new Date(Date.now()+day*864e5).toLocaleDateString('en-CA',{timeZone:TZ}).replaceAll('-','');
+      events=(await get(path(league)+'?dates='+date)).events||[];
+    }
     if(mine!==request)return;
+    checkGoals(events);
     draw(events);
-    $('note').textContent=events.length
-      ?'Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:TZ})
-      :'No matches in this league on this day.';
+    $('note').textContent=(events.length?'Updated '+stamp()+'. Tap a match for details.':view==='live'?'No live matches right now.':'No matches in this league on this day.')
+      +(failed?` ${failed} leagues did not load.`:'');
   }catch(e){
     if(mine===request)$('note').textContent='Could not get scores. Check your internet; trying again shortly.';
   }
 }
 function render(){
-  tabs($('leagues'),LEAGUES,league,k=>{league=k;render();});
+  tabs($('leagues'),LEAGUES,league,k=>{league=k;if(view==='live')view='matches';render();});
+  tabs($('views'),VIEWS,view,k=>{view=k;render();});
   tabs($('days'),DAYS,day,k=>{day=k;render();});
+  $('days').hidden=view!=='matches';
+  $('leagues').hidden=view==='live';
+  const bell=el('button','',alerts?'🔔 Alerts on':'🔕 Alerts off');
+  bell.setAttribute('aria-pressed',alerts);
+  bell.onclick=()=>{alerts=!alerts;if(alerts){audio??=new AudioContext();audio.resume();beep();}render();};
+  $('views').append(bell);
   load(true);
 }
 render();
