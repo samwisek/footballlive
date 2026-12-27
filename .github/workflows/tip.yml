@@ -1,7 +1,7 @@
 name: Daily free tip
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * *"   # about 6:17am Uganda time
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,7 +20,7 @@ jobs:
         run: |
           git config user.name "tip-bot"
           git config user.email "tip-bot@users.noreply.github.com"
-          git add tip.json
+          git add tip.json slip.json odds.json results.json
           git diff --cached --quiet && exit 0
           git commit -m "Daily tip"
           git push
