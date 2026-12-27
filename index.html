@@ -66,9 +66,9 @@ summary{font-weight:700}
 <main id="list"></main>
 <script>
 const TZ='Africa/Kampala';
-const LEAGUES=[['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League']];
+const LEAGUES=[['all','All'],['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League'],['uefa.europa.conf','Conference League'],['eng.2','Championship'],['eng.fa','FA Cup'],['eng.league_cup','Carabao Cup'],['esp.copa_del_rey','Copa del Rey'],['ned.1','Netherlands'],['por.1','Portugal'],['tur.1','Turkey'],['bel.1','Belgium'],['sco.1','Scotland'],['caf.nations','AFCON'],['caf.confed','CAF Confederation Cup'],['rsa.1','South Africa'],['usa.1','MLS'],['mex.1','Mexico'],['bra.1','Brazil'],['arg.1','Argentina']];
 const DAYS=[[-1,'Yesterday'],[0,'Today'],[1,'Tomorrow']];
-let league='eng.1',day=0,request=0;
+let league='all',day=0,request=0;
 const $=id=>document.getElementById(id);
 
 function el(tag,cls,text){
@@ -277,11 +277,12 @@ function details(ev,sides){
 function draw(events){
   shown=events;
   const rank={in:0,pre:1,post:2};
-  events.sort((a,b)=>isFav(b)-isFav(a)||rank[a.status.type.state]-rank[b.status.type.state]||a.date.localeCompare(b.date));
+  events.sort((a,b)=>isFav(b)-isFav(a)||rank[a.status.type.state]-rank[b.status.type.state]||(a.order||0)-(b.order||0)||a.date.localeCompare(b.date));
   $('list').textContent='';
+  let last='';
   for(const ev of events){
     const state=ev.status.type.state;
-    if(ev.league)$('list').append(el('div','tag',ev.league));
+    if(ev.league&&ev.league!==last)$('list').append(el('div','tag',last=ev.league));
     const row=el('div','match'+(state==='in'?' live':''));
     row.onclick=()=>{open.has(ev.id)?open.delete(ev.id):open.add(ev.id);draw(shown);};
     const when=ev.status.type.name==='STATUS_SCHEDULED'
@@ -335,6 +336,11 @@ async function load(clear){
   if(clear)shown=[];
   if(clear){$('list').textContent='';$('note').textContent='Loading…';}
   try{
+    if(league==='all'&&(view==='table'||view==='scorers')){
+      $('list').textContent='';
+      $('note').textContent='Choose one league above to see this.';
+      return;
+    }
     if(view==='table'){
       const data=await get(`v2/sports/soccer/${league}/standings`);
       if(mine===request)drawTable(data);
@@ -347,21 +353,24 @@ async function load(clear){
     }
     let events,failed=0;
     const path=id=>`site/v2/sports/soccer/${id}/scoreboard`;
-    if(view==='live'){
-      const all=await Promise.allSettled(LEAGUES.map(async([id,name])=>
-        ((await get(path(id))).events||[]).filter(e=>e.status.type.state==='in').map(e=>({...e,league:name,lid:id}))));
+    const date=new Date(Date.now()+day*864e5).toLocaleDateString('en-CA',{timeZone:TZ}).replaceAll('-','');
+    if(view==='live'||league==='all'){
+      const list=LEAGUES.slice(1);
+      const all=await Promise.allSettled(list.map(async([id,name],order)=>
+        ((await get(path(id)+(view==='live'?'':'?dates='+date))).events||[])
+          .filter(e=>view!=='live'||e.status.type.state==='in')
+          .map(e=>({...e,league:name,lid:id,order}))));
       failed=all.filter(r=>r.status==='rejected').length;
       if(failed===all.length)throw new Error('offline');
       events=all.flatMap(r=>r.value||[]);
     }else{
-      const date=new Date(Date.now()+day*864e5).toLocaleDateString('en-CA',{timeZone:TZ}).replaceAll('-','');
       events=((await get(path(league)+'?dates='+date)).events||[]).map(e=>({...e,lid:league}));
     }
     if(mine!==request)return;
     checkGoals(events);
     draw(events);
     events.filter(e=>open.has(e.id)&&e.status.type.state!=='post').forEach(loadInfo);
-    $('note').textContent=(events.length?status()+' Tap a match for details.':view==='live'?'No live matches right now.':'No matches in this league on this day.')
+    $('note').textContent=(events.length?status()+' Tap a match for details.':view==='live'?'No live matches right now.':'No matches on this day.')
       +(failed?` ${failed} leagues did not load.`:'');
   }catch(e){
     if(mine===request)$('note').textContent='Could not get scores. Check your internet; trying again shortly.';
@@ -390,7 +399,8 @@ loadTip();
 loadExtra();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 render();
-setInterval(()=>{if(!document.hidden)load(false);},30000);
+let tick=0;
+setInterval(()=>{if(!document.hidden&&(league!=='all'||view==='live'||++tick%2===0))load(false);},30000);
 </script>
 </body>
 </html>
