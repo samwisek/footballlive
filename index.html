@@ -99,6 +99,9 @@ body{padding-bottom:90px}
 #bar button{flex:1;border:0;background:none;box-shadow:none;color:var(--mute);font-size:.75rem;padding:6px 0;white-space:pre-line;line-height:1.5}
 #bar button[aria-pressed=true]{background:none;box-shadow:none;color:var(--pitch)}
 #views[hidden],#leagues[hidden],#days[hidden],#tipspage[hidden]{display:none}
+#about[hidden]{display:none}
+#about h2{font-size:1rem;margin-bottom:6px}
+#about a{color:var(--pitch);font-weight:700}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 </head>
@@ -113,6 +116,13 @@ body{padding-bottom:90px}
 </section>
 <details class="panel"><summary>Today’s bet slip</summary><div id="slip">No slip yet today.</div></details>
 <details class="panel"><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
+</div>
+<div id="about" hidden>
+<div class="panel"><h2>About GoalPulse</h2><p>Live football scores, tables and a free daily tip, with kickoff times in Uganda time.</p></div>
+<div class="panel"><h2>How tips are picked</h2><p>The free tip and bet slip are chosen automatically from bookmaker odds between 1.30 and 1.50. They don’t study team news or injuries, and they can lose. Past free tips, won and lost, are listed under Tips.</p></div>
+<div class="panel"><h2>Bet responsibly</h2><p>18+ only. Bet only money you can afford to lose and never chase losses. If betting is causing you problems, stop and talk to someone you trust.</p></div>
+<div class="panel"><h2>Your data</h2><p>Favourite teams are saved on your phone. A fan vote is stored online with a random ID, not your name.</p></div>
+<div class="panel"><h2>Contact</h2><p><a href="https://wa.me/256794613663" target="_blank" rel="noopener">WhatsApp 0794 613663</a></p><p>Scores come from ESPN’s public feed and may be delayed.</p></div>
 </div>
 <nav id="leagues" aria-label="League"></nav>
 <nav id="views" aria-label="View"></nav>
@@ -144,7 +154,7 @@ function tabs(box,items,current,pick){
   }
 }
 const VIEWS=[['table','Table'],['scorers','Top scorers']];
-const BAR=[['matches','⚽\nMatches'],['live','🔴\nLive'],['tips','🎯\nTips'],['table','📊\nTables']];
+const BAR=[['matches','⚽\nMatches'],['live','🔴\nLive'],['tips','🎯\nTips'],['table','📊\nTables'],['about','ℹ️\nAbout']];
 let view='matches',alerts=false,audio,scores={},open=new Set(),shown=[],favs=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('favs'))||[]);}catch(e){}
 const api='https://site.api.espn.com/apis/';
@@ -396,7 +406,7 @@ async function load(clear){
   const mine=++request;
   savedAt='';
   if(clear)shown=[];
-  if(view==='tips')return;
+  if(view==='tips'||view==='about')return;
   if(clear){$('list').textContent='';$('note').textContent='Loading…';}
   try{
     if(league==='all'&&(view==='table'||view==='scorers')){
@@ -440,18 +450,19 @@ async function load(clear){
   }
 }
 function render(){
-  const tables=view==='table'||view==='scorers',tips=view==='tips';
+  const tables=view==='table'||view==='scorers',tips=view==='tips',about=view==='about';
   if(tables&&league==='all')league='eng.1';
   tabs($('leagues'),tables?LEAGUES.slice(1):LEAGUES,league,k=>{league=k;render();});
   tabs($('views'),VIEWS,view,k=>{view=k;render();});
   tabs($('days'),DAYS,day,k=>{day=k;render();});
   tabs($('bar'),BAR,view==='scorers'?'table':view,k=>{view=k;if(k==='matches')league='all';scrollTo(0,0);render();});
   $('tipspage').hidden=!tips;
-  $('leagues').hidden=view==='live'||tips;
+  $('leagues').hidden=view==='live'||tips||about;
+  $('about').hidden=!about;
   $('views').hidden=!tables;
   $('days').hidden=view!=='matches';
-  $('search').hidden=tables||tips;
-  $('note').hidden=$('list').hidden=tips;
+  $('search').hidden=tables||tips||about;
+  $('note').hidden=$('list').hidden=tips||about;
   $('bell').textContent=alerts?'🔔':'🔕';
   $('bell').setAttribute('aria-pressed',alerts);
   load(true);
