@@ -114,7 +114,9 @@ async function loadInfo(ev){
   catch(e){info[ev.id]??={failed:true};}
   if(view==='matches'||view==='live')draw(shown);
 }
-const VOTE_DB=''; // your Firebase Realtime Database URL
+const SUPA_URL='https://mnwdzjpwgyhrdjgjabcj.supabase.co';
+const SUPA_KEY='sb_publishable_l3bWUCcA0zSjJeowl4c-BA_dxmUPFDr'; // publishable (anon) key only, never the secret key
+const supa=(path,opts={})=>fetch(`${SUPA_URL}/rest/v1/${path}`,{...opts,headers:{apikey:SUPA_KEY,'Content-Type':'application/json'}});
 let odds=[];
 const votes={};
 const norm=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(fc|afc|cf|sc|ac|as)\b/g,'').replace(/[^a-z0-9]/g,'');
@@ -126,10 +128,15 @@ function chances(box,ev,sides){
 }
 async function loadVotes(id){
   votes[id]={};
-  try{votes[id]=await (await fetch(`${VOTE_DB}/votes/${id}.json`)).json()||{};draw(shown);}catch(e){}
+  try{
+    const r=await supa(`votes?match_id=eq.${id}&select=voter,pick`);
+    if(!r.ok)return;
+    votes[id]=Object.fromEntries((await r.json()).map(v=>[v.voter,v.pick]));
+    draw(shown);
+  }catch(e){}
 }
 function voting(box,ev,sides){
-  if(!VOTE_DB)return;
+  if(!SUPA_URL||!SUPA_KEY)return;
   if(!votes[ev.id])loadVotes(ev.id);
   let me,mine;
   try{
@@ -149,7 +156,7 @@ function voting(box,ev,sides){
       e.stopPropagation();
       if(mine||!before)return;
       try{
-        const r=await fetch(`${VOTE_DB}/votes/${ev.id}/${me}.json`,{method:'PUT',body:JSON.stringify(key)});
+        const r=await supa('votes',{method:'POST',body:JSON.stringify({match_id:ev.id,voter:me,pick:key})});
         if(r.ok)loadVotes(ev.id);
       }catch(x){}
     };
