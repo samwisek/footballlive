@@ -113,6 +113,7 @@ body{padding-bottom:90px}
 #about[hidden]{display:none}
 #about h2{font-size:1rem;margin-bottom:6px}
 #about a{color:var(--pitch);font-weight:700}
+.badge{width:20px;height:20px;object-fit:contain;vertical-align:-4px;margin-right:7px;background:#fff;border-radius:50%;padding:1px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
@@ -145,7 +146,26 @@ body{padding-bottom:90px}
 <nav id="bar" aria-label="Main menu"></nav>
 <script>
 const TZ='Africa/Kampala';
-const LEAGUES=[['all','All'],['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League'],['uefa.europa.conf','Conference League'],['eng.2','Championship'],['eng.fa','FA Cup'],['eng.league_cup','Carabao Cup'],['esp.copa_del_rey','Copa del Rey'],['ned.1','Netherlands'],['por.1','Portugal'],['tur.1','Turkey'],['bel.1','Belgium'],['sco.1','Scotland'],['caf.nations','AFCON'],['caf.confed','CAF Confederation Cup'],['rsa.1','South Africa'],['usa.1','MLS'],['mex.1','Mexico'],['bra.1','Brazil'],['arg.1','Argentina']];
+const LEAGUES=[['all','All'],['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League'],['uefa.europa.conf','Conference League'],['eng.2','Championship'],['eng.fa','FA Cup'],['eng.league_cup','Carabao Cup'],['esp.copa_del_rey','Copa del Rey'],['ned.1','Netherlands'],['por.1','Portugal'],['tur.1','Turkey'],['bel.1','Belgium'],['sco.1','Scotland'],['caf.nations','AFCON'],['caf.confed','CAF Confederation Cup'],['rsa.1','South Africa'],['usa.1','MLS'],['mex.1','Mexico'],['bra.1','Brazil'],['arg.1','Argentina'],['esp.2','La Liga 2'],['ita.2','Serie B'],['ger.2','2. Bundesliga'],['fra.2','Ligue 2'],['eng.3','League One'],['eng.4','League Two'],['eng.5','National League'],['gre.1','Greece'],['aut.1','Austria'],['sui.1','Switzerland'],['den.1','Denmark'],['nor.1','Norway'],['swe.1','Sweden'],['rus.1','Russia'],['jpn.1','Japan'],['chn.1','China'],['aus.1','Australia'],['ind.1','India'],['col.1','Colombia'],['chi.1','Chile'],['per.1','Peru'],['uru.1','Uruguay'],['conmebol.libertadores','Libertadores'],['conmebol.sudamericana','Sudamericana'],['uefa.nations','Nations League'],['fifa.world','World Cup'],['fifa.cwc','Club World Cup']];
+let logos={};
+try{logos=JSON.parse(localStorage.getItem('logos'))||{};}catch(e){}
+function note(id,data){
+  const src=data.leagues?.[0]?.logos?.[0]?.href;
+  if(src&&logos[id]!==src){logos[id]=src;try{localStorage.setItem('logos',JSON.stringify(logos));}catch(e){}}
+  return data;
+}
+function badge(id){
+  const img=document.createElement('img');
+  img.src=logos[id];img.alt='';img.className='badge';img.loading='lazy';
+  img.onerror=()=>img.remove();
+  return img;
+}
+function decorate(){
+  for(const b of $('leagues').children){
+    const id=LEAGUES.find(l=>l[1]===b.textContent)?.[0];
+    if(logos[id]&&!b.querySelector('img'))b.prepend(badge(id));
+  }
+}
 const DAYS=[[-1,'Yesterday'],[0,'Today'],[1,'Tomorrow']];
 let league='all',day=0,request=0;
 const $=id=>document.getElementById(id);
@@ -369,7 +389,11 @@ function draw(events){
   if(q&&events.length&&!found.length)$('list').append(el('div','tag','No team found. Try All, or another day.'));
   for(const ev of found){
     const state=ev.status.type.state;
-    if(ev.league&&ev.league!==last)$('list').append(el('div','tag',last=ev.league));
+    if(ev.league&&ev.league!==last){
+      const tag=el('div','tag',last=ev.league);
+      if(logos[ev.lid])tag.prepend(badge(ev.lid));
+      $('list').append(tag);
+    }
     const row=el('div','match'+(state==='in'?' live':''));
     row.onclick=()=>{open.has(ev.id)?open.delete(ev.id):open.add(ev.id);draw(shown);};
     const when=ev.status.type.name==='STATUS_SCHEDULED'
@@ -445,16 +469,17 @@ async function load(clear){
     if(view==='live'||league==='all'){
       const list=LEAGUES.slice(1);
       const all=await Promise.allSettled(list.map(async([id,name],order)=>
-        ((await get(path(id)+(view==='live'?'':'?dates='+date))).events||[])
+        (note(id,await get(path(id)+(view==='live'?'':'?dates='+date))).events||[])
           .filter(e=>view!=='live'||e.status.type.state==='in')
           .map(e=>({...e,league:name,lid:id,order}))));
       failed=all.filter(r=>r.status==='rejected').length;
       if(failed===all.length)throw new Error('offline');
       events=all.flatMap(r=>r.value||[]);
     }else{
-      events=((await get(path(league)+'?dates='+date)).events||[]).map(e=>({...e,lid:league}));
+      events=(note(league,await get(path(league)+'?dates='+date)).events||[]).map(e=>({...e,lid:league}));
     }
     if(mine!==request)return;
+    decorate();
     checkGoals(events);
     draw(events);
     events.filter(e=>open.has(e.id)&&e.status.type.state!=='post').forEach(loadInfo);
@@ -471,6 +496,7 @@ function render(){
   tabs($('views'),VIEWS,view,k=>{view=k;render();});
   tabs($('days'),DAYS,day,k=>{day=k;render();});
   tabs($('bar'),BAR,view==='scorers'?'table':view,k=>{view=k;if(k==='matches')league='all';scrollTo(0,0);render();});
+  decorate();
   $('tipspage').hidden=!tips;
   $('leagues').hidden=view==='live'||tips||about;
   $('about').hidden=!about;
@@ -496,7 +522,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 $('search').oninput=()=>draw(shown);
 render();
 let tick=0;
-setInterval(()=>{if(!document.hidden&&(league!=='all'||view==='live'||++tick%2===0))load(false);},30000);
+setInterval(()=>{if(!document.hidden&&(league!=='all'||view==='live'||++tick%4===0))load(false);},30000);
 </script>
 </body>
 </html>
