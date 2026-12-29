@@ -423,6 +423,63 @@ function teamsHead(sec,sides){
   head.append(el('b','',sides[0].team.shortDisplayName),el('b','',sides[1].team.shortDisplayName));
   sec.append(head);
 }
+const teamGames={},picked={};
+const goalsOf=c=>c.score?.displayValue??c.score??'';
+async function loadTeam(key,lid,id){
+  teamGames[key]={loading:true};
+  const url=`site/v2/sports/soccer/${lid}/teams/${id}/schedule`;
+  try{
+    const [past,next]=await Promise.all([get(url,false),get(url+'?fixture=true',false)]);
+    const pick=(data,state)=>(data.events||[]).filter(e=>(e.competitions[0].status||e.status)?.type?.state===state);
+    teamGames[key]={
+      last:pick(past,'post').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5),
+      next:pick(next,'pre').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5)
+    };
+  }catch(e){teamGames[key]={failed:true};}
+  draw(shown);
+}
+function fixtures(box,ev,sides){
+  const sec=section(box,'Last 5 and next 5');
+  const tabsRow=el('div','vote');
+  for(const c of sides){
+    const b=el('button','',c.team.shortDisplayName);
+    b.setAttribute('aria-pressed',picked[ev.id]===c.team.id);
+    b.onclick=()=>{
+      picked[ev.id]=c.team.id;
+      const key=ev.lid+c.team.id;
+      if(!teamGames[key]||teamGames[key].failed)loadTeam(key,ev.lid,c.team.id);
+      draw(shown);
+    };
+    tabsRow.append(b);
+  }
+  sec.append(tabsRow);
+  const id=picked[ev.id];
+  if(!id){sec.append(el('div','muted','Tap a team to see its matches.'));return;}
+  const t=teamGames[ev.lid+id];
+  if(!t||t.loading){sec.append(el('div','muted','Loading…'));return;}
+  if(t.failed){sec.append(el('div','muted','Could not load. Tap the team to try again.'));return;}
+  for(const [title,list,done] of [['Last 5',t.last,true],['Next 5',t.next,false]]){
+    sec.append(el('h3','',title));
+    if(!list.length)sec.append(el('div','muted','No matches listed.'));
+    for(const g of list){
+      const cs=g.competitions[0].competitors;
+      const me=cs.find(c=>c.team.id===id),other=cs.find(c=>c.team.id!==id);
+      if(!me||!other)continue;
+      const row=el('div','form');
+      const date=new Date(g.date).toLocaleDateString('en-GB',{timeZone:TZ,day:'numeric',month:'short'});
+      const name=(me.homeAway==='home'?'vs ':'at ')+(other.team.shortDisplayName||other.team.displayName);
+      if(done){
+        const a=Number(goalsOf(me)),b=Number(goalsOf(other));
+        const r=me.winner?'W':other.winner?'L':a===b?'D':a>b?'W':'L';
+        row.append(el('i',{W:'win',L:'loss'}[r]||'draw',r),el('span','',name),el('b','',`${a}-${b}`),el('small','',date));
+      }else{
+        const time=new Date(g.date).toLocaleTimeString('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
+        row.append(el('span','',name),el('small','',`${date}, ${time}`));
+      }
+      sec.append(row);
+    }
+  }
+}
 function extras(box,ev,sides){
   chances(box,ev,sides);
   voting(box,ev,sides);
@@ -447,6 +504,7 @@ function extras(box,ev,sides){
     }
   }
   history(box,d,sides);
+  fixtures(box,ev,sides);
   const squads=sides.map(c=>d.rosters?.find(r=>r.team.id===c.team.id)?.roster?.filter(p=>p.starter)||[]);
   const sec=section(box,'Lineups');
   if(!squads.some(x=>x.length)){sec.append(el('div','muted','Lineups are not available yet.'));return;}
