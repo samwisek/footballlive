@@ -170,6 +170,30 @@ header img{width:40px;height:40px}
 @media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
 table{font-variant-numeric:tabular-nums}
 tr:nth-child(even) td{background:var(--bg)}
+#tipbox{text-align:center}
+#tip{white-space:normal}
+.tmatch{font-size:.85rem;font-weight:600;color:var(--mute)}
+.tpick{font:700 1.9rem/1.15 'Barlow Condensed',system-ui,sans-serif;margin:8px 0 10px}
+.chips{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.chip{font-size:.8rem;font-weight:700;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 11px;white-space:nowrap}
+.chip.gold{background:var(--gold);border-color:var(--gold);color:#241a00}
+.panel{margin-top:12px}
+.panel div.ticket{border:1px solid var(--line);border-radius:14px;margin-top:12px;overflow:hidden}
+.panel div.thead{display:flex;justify-content:space-between;align-items:center;margin:0;padding:10px 12px;background:#0b7a45;color:#fff}
+.panel div.leg{display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;border-bottom:1px dashed var(--line)}
+.leg>div{flex:1}
+.panel .leg div{margin:0}
+.leg small{display:block;color:var(--mute);font-size:.75rem}
+.panel div.tfoot{margin:0;padding:9px 12px;text-align:center;font-size:.8rem;color:var(--mute);background:var(--bg)}
+.panel div.record{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.panel .record div{background:var(--bg);border-radius:12px;padding:10px;margin:0}
+.record b{display:block;font:700 1.7rem 'Barlow Condensed',system-ui,sans-serif}
+.record .win b{color:#149954}
+.record .loss b{color:#d93a4e}
+.record small{color:var(--mute)}
+.badge2{width:28px;height:28px;border-radius:8px;display:grid;place-content:center;font-style:normal;font-weight:700;color:#fff;background:#7b8a82}
+.badge2.win{background:#149954}
+.badge2.loss{background:#d93a4e}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
@@ -183,8 +207,8 @@ tr:nth-child(even) td{background:var(--bg)}
 <a href="https://wa.me/256794613663?text=Hello%2C%20I%20want%20VIP%20tips" target="_blank" rel="noopener">Get VIP tips on WhatsApp</a>
 <small>18+ only. No tip is guaranteed. Bet only what you can afford to lose.</small>
 </section>
-<details class="panel"><summary>Today’s bet slips</summary><div id="slip">No slip yet today.</div></details>
-<details class="panel"><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
+<details class="panel" open><summary>Today’s bet slips</summary><div id="slip">No slip yet today.</div></details>
+<details class="panel" open><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
 </div>
 <div id="about" hidden>
 <div class="panel"><h2>About GoalPulse</h2><p>GoalPulse shows football live scores today, results, fixtures, league tables and top scorers for fans in Uganda. Live football scores, tables and a free daily tip, with kickoff times in Uganda time.</p></div>
@@ -351,17 +375,41 @@ async function loadExtra(){
   if(slip?.date===today&&slip.slips?.length){
     $('slip').textContent='';
     for(const sl of slip.slips){
-      $('slip').append(el('h3','',sl.name));
-      for(const p of sl.picks)$('slip').append(el('div','',`${p.match}: ${p.tip} @ ${p.odds} (est. ${p.chance}%)`));
-      $('slip').append(el('b','',`Total odds ${sl.total}. Chance all win: about ${sl.chance}%.`));
+      const card=el('div','ticket');
+      const top=el('div','thead');
+      top.append(el('b','',sl.name),el('span','chip gold','Odds '+sl.total));
+      card.append(top);
+      for(const p of sl.picks){
+        const leg=el('div','leg');
+        const left=el('div');
+        left.append(el('b','',p.tip),el('small','',p.match));
+        leg.append(left,el('span','chip',p.odds));
+        card.append(leg);
+      }
+      card.append(el('div','tfoot',`Chance all picks win: about ${sl.chance}%`));
+      $('slip').append(card);
     }
   }
   if(res?.length){
     $('results').textContent='';
     const count=r=>res.filter(x=>x.result===r).length;
-    $('results').append(el('b','',`Won ${count('won')} · Lost ${count('lost')}`));
-    const mark={won:'✅',lost:'❌',pending:'⏳'};
-    for(const x of res.slice(-30).reverse())$('results').append(el('div','',`${mark[x.result]||'❔'} ${x.date} ${x.match}: ${x.team} @ ${x.odds}`));
+    const won=count('won'),lost=count('lost');
+    const stats=el('div','record');
+    for(const [value,label,cls] of [[won,'Won','win'],[lost,'Lost','loss'],[won+lost?Math.round(won*100/(won+lost))+'%':'-','Win rate','']]){
+      const d=el('div',cls);
+      d.append(el('b','',value),el('small','',label));
+      stats.append(d);
+    }
+    $('results').append(stats);
+    const mark={won:['W','win'],lost:['L','loss']};
+    for(const x of res.slice(-30).reverse()){
+      const [letter,cls]=mark[x.result]||['…',''];
+      const leg=el('div','leg');
+      const left=el('div');
+      left.append(el('b','',x.team),el('small','',`${x.date} · ${x.match} · ${x.odds}`));
+      leg.append(el('i','badge2 '+cls,letter),left);
+      $('results').append(leg);
+    }
   }
 }
 function teamsHead(sec,sides){
@@ -621,7 +669,16 @@ async function loadTip(){
   try{
     const t=await (await fetch('tip.json',{cache:'no-store'})).json();
     const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
-    if(t.date===today&&t.tip)$('tip').textContent=`${t.match}\n${t.tip}${t.odds?' @ '+t.odds:''}`;
+    if(t.date===today&&t.tip){
+      const box=$('tip');
+      box.textContent='';
+      const est=t.tip.match(/\(est\. (\d+)%\)/);
+      box.append(el('div','tmatch',t.match),el('div','tpick',t.tip.replace(/ \(est\..*\)/,'')));
+      const chips=el('div','chips');
+      if(t.odds)chips.append(el('span','chip gold','Odds '+t.odds));
+      if(est)chips.append(el('span','chip','Est. chance '+est[1]+'%'));
+      box.append(chips);
+    }
   }catch(e){}
 }
 loadTip();
