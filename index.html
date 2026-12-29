@@ -243,7 +243,7 @@ function badge(id){
 }
 function decorate(){
   for(const b of $('leagues').children){
-    const id=LEAGUES.find(l=>l[1]===b.textContent)?.[0];
+    const id=b.dataset.id;
     if(logos[id]&&!b.querySelector('img'))b.prepend(badge(id));
   }
 }
@@ -261,6 +261,7 @@ function tabs(box,items,current,pick){
   box.textContent='';
   for(const [key,label] of items){
     const b=el('button','',label);
+    b.dataset.id=key;
     b.setAttribute('aria-pressed',key===current);
     b.onclick=()=>pick(key);
     box.append(b);
@@ -272,7 +273,7 @@ let view='matches',alerts=false,audio,scores={},open=new Set(),shown=[],favs=new
 try{favs=new Set(JSON.parse(localStorage.getItem('favs'))||[]);}catch(e){}
 const api='https://site.api.espn.com/apis/';
 let savedAt='';
-const info={};
+const info={},infoAt={};
 async function get(url,keep=true){
   try{
     const r=await fetch(api+url);
@@ -290,6 +291,7 @@ async function get(url,keep=true){
 }
 const status=()=>savedAt?'Offline. Showing scores saved on '+savedAt+'.':'Updated '+stamp()+'.';
 async function loadInfo(ev){
+  infoAt[ev.id]=Date.now();
   info[ev.id]??=null;
   try{info[ev.id]=await get(`site/v2/sports/soccer/${ev.lid}/summary?event=${ev.id}`,false);}
   catch(e){info[ev.id]??={failed:true};}
@@ -420,7 +422,7 @@ function teamsHead(sec,sides){
 function extras(box,ev,sides){
   chances(box,ev,sides);
   voting(box,ev,sides);
-  if(!(ev.id in info))loadInfo(ev);
+  if(!(ev.id in info)||(ev.status.type.state==='in'&&Date.now()-infoAt[ev.id]>60000))loadInfo(ev);
   const d=info[ev.id];
   if(!d){box.append(el('div','muted','Loading stats and lineups…'));return;}
   if(d.failed){box.append(el('div','muted','Stats and lineups did not load.'));return;}
@@ -478,7 +480,9 @@ function beep(){
   navigator.vibrate?.([300,100,300]);
   if(!audio)return;
   const o=audio.createOscillator();
-  o.frequency.value=880;o.connect(audio.destination);
+  audio.resume();
+  const g=audio.createGain();g.gain.value=.3;
+  o.frequency.value=880;o.connect(g).connect(audio.destination);
   o.start();o.stop(audio.currentTime+.6);
 }
 function checkGoals(events){
@@ -645,6 +649,7 @@ async function load(clear){
   }
 }
 function render(){
+  open.clear();
   const tables=view==='table'||view==='scorers',tips=view==='tips',about=view==='about';
   if(tables&&league==='all')league='eng.1';
   tabs($('leagues'),tables?LEAGUES.slice(1):LEAGUES,league,k=>{league=k;render();});
@@ -687,7 +692,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 $('search').oninput=()=>draw(shown);
 render();
 let tick=0;
-setInterval(()=>{if(!document.hidden&&(league!=='all'||view==='live'||++tick%4===0))load(false);},30000);
+setInterval(()=>{tick++;
+  if(!document.hidden&&tick%(view==='live'?2:league==='all'?4:1)===0)load(false);},30000);
 </script>
 </body>
 </html>
