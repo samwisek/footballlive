@@ -194,6 +194,9 @@ tr:nth-child(even) td{background:var(--bg)}
 .badge2{width:28px;height:28px;border-radius:8px;display:grid;place-content:center;font-style:normal;font-weight:700;color:#fff;background:#7b8a82}
 .badge2.win{background:#149954}
 .badge2.loss{background:#d93a4e}
+#favbtn{display:block;margin:10px auto 0;font-size:.85rem;font-weight:600;padding:8px 16px;border-radius:999px}
+#favbtn[hidden]{display:none}
+#favbtn[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a00}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
@@ -222,6 +225,7 @@ tr:nth-child(even) td{background:var(--bg)}
 <nav id="days" aria-label="Day"></nav>
 <input id="search" type="search" placeholder="Search team or league" aria-label="Search team or league" autocomplete="off">
 <div id="hits"></div>
+<button id="favbtn" aria-pressed="false">☆ Favourites only</button>
 <p id="note" role="status"></p>
 <main id="list"></main>
 <nav id="bar" aria-label="Main menu"></nav>
@@ -527,6 +531,12 @@ function details(ev,sides){
   box.append(share);
   return box;
 }
+let favOnly=false;
+try{favOnly=localStorage.getItem('favOnly')==='1';}catch(e){}
+function showFavButton(){
+  $('favbtn').textContent=(favOnly?'★':'☆')+' Favourites only';
+  $('favbtn').setAttribute('aria-pressed',favOnly);
+}
 function draw(events){
   shown=events;
   const rank={in:0,pre:1,post:2};
@@ -536,7 +546,7 @@ function draw(events){
   const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const q=plain($('search').value.trim());
   const leagueName=ev=>ev.league&&typeof ev.league==='string'?ev.league:(LEAGUES.find(l=>l[0]===ev.lid)?.[1]||'');
-  const found=events.filter(ev=>!q||plain(leagueName(ev)).includes(q)||sidesOf(ev).some(c=>plain(c.team.displayName+' '+(c.team.shortDisplayName||'')).includes(q)));
+  const found=events.filter(ev=>!favOnly||isFav(ev)).filter(ev=>!q||plain(leagueName(ev)).includes(q)||sidesOf(ev).some(c=>plain(c.team.displayName+' '+(c.team.shortDisplayName||'')).includes(q)));
   $('hits').textContent='';
   if(q)for(const [id,name] of LEAGUES.slice(1).filter(l=>plain(l[1]).includes(q)).slice(0,6)){
     const b=el('button','',name);
@@ -544,7 +554,8 @@ function draw(events){
     b.onclick=()=>{$('search').value='';$('hits').textContent='';league=id;view='matches';render();};
     $('hits').append(b);
   }
-  if(q&&!found.length)$('list').append(el('div','tag','No matches found. Try All, or another day.'));
+  if(favOnly&&events.length&&!events.some(isFav))$('list').append(el('div','tag','No favourite teams playing here. Tap ☆ beside a team to add it.'));
+  else if(q&&!found.length)$('list').append(el('div','tag','No matches found. Try All, or another day.'));
   for(const ev of found){
     const state=ev.status.type.state;
     if(ev.league&&ev.league!==last){
@@ -664,6 +675,8 @@ function render(){
   $('days').hidden=view!=='matches';
   $('search').hidden=tables||tips||about;
   $('hits').hidden=$('search').hidden;
+  $('favbtn').hidden=$('search').hidden;
+  showFavButton();
   $('note').hidden=$('list').hidden=tips||about;
   $('bell').textContent=alerts?'🔔':'🔕';
   $('bell').setAttribute('aria-pressed',alerts);
@@ -690,6 +703,12 @@ loadTip();
 loadExtra();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 $('search').oninput=()=>draw(shown);
+$('favbtn').onclick=()=>{
+  favOnly=!favOnly;
+  try{localStorage.setItem('favOnly',favOnly?'1':'0');}catch(e){}
+  showFavButton();
+  draw(shown);
+};
 render();
 let tick=0;
 setInterval(()=>{tick++;
