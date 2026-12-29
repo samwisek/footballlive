@@ -1,6 +1,506 @@
 <!DOCTYPE html>
 <html lang="en">
+<head><!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoalPulse: Live Football Scores in Uganda Time</title>
+<meta name="description" content="Live football scores, results, fixtures and league tables with Uganda kickoff times. Premier League, La Liga, Champions League, CAF and more.">
+<link rel="canonical" href="https://goalpulselive.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoalPulse">
+<meta property="og:title" content="GoalPulse: Live Football Scores in Uganda Time">
+<meta property="og:description" content="Live football scores, results, fixtures and league tables with Uganda kickoff times. Premier League, La Liga, Champions League, CAF and more.">
+<meta property="og:url" content="https://goalpulselive.vercel.app/">
+<meta property="og:image" content="https://goalpulselive.vercel.app/icon-512.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"GoalPulse","url":"https://goalpulselive.vercel.app/"}</script>
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0f5c38">
+<style>
+:root{--bg:#eef3ef;--card:#fff;--ink:#10231a;--mute:#5d6f65;--line:#d6e0d9;--pitch:#0f5c38;--live:#c8102e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1712;--card:#14241c;--ink:#e8f1ec;--mute:#93a89c;--line:#24382d;--pitch:#3fbf7f;--live:#ff5a6e;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;max-width:560px;margin:auto;padding:14px}
+h1{font-size:1.5rem;color:var(--pitch)}
+nav[hidden]{display:none}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px}
+button{font:inherit;white-space:nowrap;padding:8px 14px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}
+button[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);color:var(--bg);font-weight:700}
+#note{color:var(--mute);font-size:.85rem;padding:10px 0}
+.match{display:grid;grid-template-columns:64px 1fr;gap:10px;background:var(--card);border-bottom:1px solid var(--line);padding:12px}
+.when{font-size:.85rem;color:var(--mute);align-self:center}
+.live .when{color:var(--live);font-weight:700}
+.team{display:flex;align-items:center;gap:8px;padding:2px 0}
+.team img{width:22px;height:22px}
+.team b{min-width:1ch;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.team span{flex:1}
+.star{border:0;background:none;padding:0 4px;color:var(--mute)}
+.star.on{color:var(--pitch)}
+.extra{grid-column:1/-1;font-size:.85rem;border-top:1px solid var(--line);padding-top:8px}
+.extra a{display:inline-block;margin-top:8px;color:var(--pitch);font-weight:700}
+.tag{font-size:.8rem;color:var(--mute);margin-top:10px}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:.9rem;margin-bottom:12px}
+td,th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:right}
+td:nth-child(2),th:nth-child(2){text-align:left}
+header{background:linear-gradient(135deg,#0f5c38,#083521);color:#fff;margin:-14px -14px 12px;padding:18px 16px}
+header h1{color:#fff}header p{font-size:.85rem;opacity:.8}
+#tipbox{background:var(--card);border:2px solid #e9b308;border-radius:14px;padding:14px}
+#tipbox h2{font-size:1rem}
+#tip{font-size:1.1rem;font-weight:700;padding:6px 0 10px;white-space:pre-line}
+#tipbox a{display:block;text-align:center;background:#0b7a3e;color:#fff;font-weight:700;padding:11px;border-radius:10px;text-decoration:none}
+#tipbox small{display:block;color:var(--mute);padding-top:8px}
+.match{border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.stat{display:grid;grid-template-columns:48px 1fr 48px;text-align:center;padding:3px 0}
+.extra h3{font-size:.9rem;margin:10px 0 4px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
+summary{font-weight:700}
+.vote{display:flex;gap:6px;margin:4px 0 8px}
+.vote button{flex:1;white-space:normal;padding:6px}
+#search{width:100%;font:inherit;margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}
+#search[hidden]{display:none}
+/* design layer */
+:root{--bg:#f2f5f3;--card:#fff;--ink:#0e1f17;--mute:#66786e;--line:#e1e8e4;--pitch:#0b7a45;--gold:#e8b21e}
+@media (prefers-color-scheme:dark){:root{--bg:#08120d;--card:#111f18;--ink:#eef6f1;--mute:#8ea398;--line:#1f3329;--pitch:#3ddc8a}}
+body{font-family:Inter,system-ui,sans-serif;padding-bottom:40px}
+header{border-radius:0 0 26px 26px;padding:22px 20px;margin-bottom:16px;background:repeating-linear-gradient(90deg,#ffffff0a 0 40px,#0000 40px 80px),linear-gradient(140deg,#11824c,#052b19);box-shadow:0 8px 24px #0003}
+header h1{font:700 2.1rem/1 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.01em}
+header p{margin-top:6px}
+#tipbox{border:1px solid #e8b21e88;border-radius:20px;padding:18px;background:linear-gradient(160deg,#e8b21e26,#e8b21e05 60%),var(--card);box-shadow:0 6px 20px #0000001f}
+#tipbox h2{display:inline-block;background:var(--gold);color:#241a00;border-radius:20px;padding:3px 12px;font-size:.8rem}
+#tip{font-size:1.2rem;line-height:1.45;padding:12px 0 14px}
+#tipbox a{border-radius:14px;padding:13px;background:linear-gradient(135deg,#17a75f,#0a6b3b)}
+#tipbox small{text-align:center;font-size:.75rem}
+.panel{border-radius:14px;padding:14px 16px}
+.panel div{margin-top:8px}
+nav{scrollbar-width:none;gap:8px}
+nav::-webkit-scrollbar{display:none}
+#leagues{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 8px}
+nav button{font-size:.92rem;font-weight:600;border-radius:999px;transition:background .15s}
+nav button[aria-pressed=true]{color:#fff;background:#0b7a45;border-color:#0b7a45;box-shadow:0 4px 12px #0b7a4555}
+#views{gap:2px;border-bottom:1px solid var(--line);padding-bottom:0}
+#views button{background:none;border:0;border-bottom:3px solid #0000;border-radius:0;color:var(--mute);padding:10px}
+#views button[aria-pressed=true]{background:none;box-shadow:none;color:var(--pitch);border-bottom-color:var(--pitch)}
+#days{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:12px}
+#days button{flex:1;border:0;background:none}
+#days button[aria-pressed=true]{background:#0b7a45}
+#search{border-radius:14px;padding:12px 16px}
+#search:focus,button:focus-visible{outline:2px solid var(--pitch);outline-offset:1px}
+#note{text-align:center;font-size:.78rem}
+.tag{font:700 1.05rem 'Barlow Condensed',system-ui,sans-serif;color:var(--ink);text-transform:uppercase;letter-spacing:.05em;border-left:4px solid var(--pitch);padding-left:8px;margin:18px 0 10px}
+.match{border-radius:16px;padding:14px 12px;margin-bottom:10px;grid-template-columns:56px 1fr;box-shadow:0 2px 8px #0000000f}
+.match.live{border-color:#ff4d6466;box-shadow:0 0 0 1px #ff4d6433,0 6px 18px #ff4d6422}
+.when{text-align:center;font-weight:600;border-right:1px solid var(--line);padding-right:8px;align-self:stretch;display:grid;place-content:center}
+.live .when::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--live);margin:0 auto 4px;animation:pulse 1.2s infinite alternate}
+@keyframes pulse{to{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.live .when::before{animation:none}}
+.team{padding:4px 0;font-weight:600}
+.team b{font:700 1.6rem/1 'Barlow Condensed',system-ui,sans-serif}
+.star{font-size:1.1rem}
+.star.on{color:var(--gold)}
+table{border-radius:14px;overflow:hidden}
+th{color:var(--mute);font-size:.75rem}
+header{display:flex;align-items:center;gap:12px}
+header img{border-radius:14px}
+header h1 span{color:#f5c542}
+#bell{margin-left:auto;background:#ffffff1f;border:0;color:#fff;border-radius:50%;width:42px;height:42px;padding:0}
+body{padding-bottom:90px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+#bar button{flex:1;border:0;background:none;box-shadow:none;color:var(--mute);font-size:.75rem;padding:6px 0;white-space:pre-line;line-height:1.5}
+#bar button[aria-pressed=true]{background:none;box-shadow:none;color:var(--pitch)}
+#views[hidden],#leagues[hidden],#days[hidden],#tipspage[hidden]{display:none}
+#about[hidden]{display:none}
+#about h2{font-size:1rem;margin-bottom:6px}
+#about a{color:var(--pitch);font-weight:700}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
+</head>
+<body>
+<header><img src="icon-192.png" alt="" width="46" height="46"><div><h1>Goal<span>Pulse</span></h1><p>Live scores and tips, Uganda time</p></div><button id="bell" aria-label="Goal alerts">🔕</button></header>
+<div id="tipspage" hidden>
+<section id="tipbox">
+<h2>Free tip of the day</h2>
+<p id="tip">Today’s tip is posted in the morning.</p>
+<a href="https://wa.me/256794613663?text=Hello%2C%20I%20want%20VIP%20tips" target="_blank" rel="noopener">Get VIP tips on WhatsApp</a>
+<small>18+ only. No tip is guaranteed. Bet only what you can afford to lose.</small>
+</section>
+<details class="panel"><summary>Today’s bet slips</summary><div id="slip">No slip yet today.</div></details>
+<details class="panel"><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
+</div>
+<div id="about" hidden>
+<div class="panel"><h2>About GoalPulse</h2><p>GoalPulse shows football live scores today, results, fixtures, league tables and top scorers for fans in Uganda. Live football scores, tables and a free daily tip, with kickoff times in Uganda time.</p></div>
+<div class="panel"><h2>How tips are picked</h2><p>The free tip and bet slip are chosen automatically from bookmaker odds and each team’s goal record. They don’t study team news or injuries, and they can lose. Past free tips, won and lost, are listed under Tips.</p></div>
+<div class="panel"><h2>Bet responsibly</h2><p>18+ only. Bet only money you can afford to lose and never chase losses. If betting is causing you problems, stop and talk to someone you trust.</p></div>
+<div class="panel"><h2>Your data</h2><p>Favourite teams are saved on your phone. A fan vote is stored online with a random ID, not your name.</p></div>
+<div class="panel"><h2>Contact</h2><p><a href="https://wa.me/256794613663" target="_blank" rel="noopener">WhatsApp 0794 613663</a></p><p>Scores come from ESPN’s public feed and may be delayed.</p></div>
+</div>
+<nav id="leagues" aria-label="League"></nav>
+<nav id="views" aria-label="View"></nav>
+<nav id="days" aria-label="Day"></nav>
+<input id="search" type="search" placeholder="Search team" aria-label="Search team">
+<p id="note" role="status"></p>
+<main id="list"></main>
+<nav id="bar" aria-label="Main menu"></nav>
+<script>
+const TZ='Africa/Kampala';
+const LEAGUES=[['all','All'],['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League'],['uefa.europa.conf','Conference League'],['eng.2','Championship'],['eng.fa','FA Cup'],['eng.league_cup','Carabao Cup'],['esp.copa_del_rey','Copa del Rey'],['ned.1','Netherlands'],['por.1','Portugal'],['tur.1','Turkey'],['bel.1','Belgium'],['sco.1','Scotland'],['caf.nations','AFCON'],['caf.confed','CAF Confederation Cup'],['rsa.1','South Africa'],['usa.1','MLS'],['mex.1','Mexico'],['bra.1','Brazil'],['arg.1','Argentina']];
+const DAYS=[[-1,'Yesterday'],[0,'Today'],[1,'Tomorrow']];
+let league='all',day=0,request=0;
+const $=id=>document.getElementById(id);
+
+function el(tag,cls,text){
+  const e=document.createElement(tag);
+  if(cls)e.className=cls;
+  if(text!==undefined)e.textContent=text;
+  return e;
+}
+function tabs(box,items,current,pick){
+  box.textContent='';
+  for(const [key,label] of items){
+    const b=el('button','',label);
+    b.setAttribute('aria-pressed',key===current);
+    b.onclick=()=>pick(key);
+    box.append(b);
+  }
+}
+const VIEWS=[['table','Table'],['scorers','Top scorers']];
+const BAR=[['matches','⚽\nMatches'],['live','🔴\nLive'],['tips','🎯\nTips'],['table','📊\nTables'],['about','ℹ️\nAbout']];
+let view='matches',alerts=false,audio,scores={},open=new Set(),shown=[],favs=new Set();
+try{favs=new Set(JSON.parse(localStorage.getItem('favs'))||[]);}catch(e){}
+const api='https://site.api.espn.com/apis/';
+let savedAt='';
+const info={};
+async function get(url,keep=true){
+  try{
+    const r=await fetch(api+url);
+    if(!r.ok)throw new Error(r.status);
+    const data=await r.json();
+    if(keep)try{localStorage.setItem('c:'+url,JSON.stringify({t:Date.now(),data}));}catch(e){}
+    return data;
+  }catch(err){
+    let old;
+    try{old=keep&&view!=='live'&&JSON.parse(localStorage.getItem('c:'+url));}catch(e){}
+    if(!old)throw err;
+    savedAt=new Date(old.t).toLocaleString('en-GB',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'});
+    return old.data;
+  }
+}
+const status=()=>savedAt?'Offline. Showing scores saved on '+savedAt+'.':'Updated '+stamp()+'.';
+async function loadInfo(ev){
+  info[ev.id]??=null;
+  try{info[ev.id]=await get(`site/v2/sports/soccer/${ev.lid}/summary?event=${ev.id}`,false);}
+  catch(e){info[ev.id]??={failed:true};}
+  if(view==='matches'||view==='live')draw(shown);
+}
+const SUPA_URL='https://mnwdzjpwgyhrdjgjabcj.supabase.co';
+const SUPA_KEY='sb_publishable_l3bWUCcA0zSjJeowl4c-BA_dxmUPFDr'; // publishable (anon) key only, never the secret key
+const supa=(path,opts={})=>fetch(`${SUPA_URL}/rest/v1/${path}`,{...opts,headers:{apikey:SUPA_KEY,'Content-Type':'application/json'}});
+let odds=[];
+const votes={};
+const norm=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(fc|afc|cf|sc|ac|as)\b/g,'').replace(/[^a-z0-9]/g,'');
+const same=(a,b)=>norm(a).includes(norm(b))||norm(b).includes(norm(a));
+function chances(box,ev,sides){
+  const g=odds.find(o=>Math.abs(new Date(o.start)-new Date(ev.date))<72e5&&same(o.home,sides[0].team.displayName)&&same(o.away,sides[1].team.displayName));
+  if(!g)return;
+  box.append(el('h3','','Pre-match chances (from bookmaker odds)'),el('div','',`${sides[0].team.shortDisplayName} ${g.p[0]}% · Draw ${g.p[1]}% · ${sides[1].team.shortDisplayName} ${g.p[2]}%`));
+}
+async function loadVotes(id){
+  votes[id]={};
+  try{
+    const r=await supa(`votes?match_id=eq.${id}&select=voter,pick`);
+    if(!r.ok)return;
+    votes[id]=Object.fromEntries((await r.json()).map(v=>[v.voter,v.pick]));
+    draw(shown);
+  }catch(e){}
+}
+function voting(box,ev,sides){
+  if(!SUPA_URL||!SUPA_KEY)return;
+  if(!votes[ev.id])loadVotes(ev.id);
+  let me,mine;
+  try{
+    me=localStorage.getItem('voter')||Math.random().toString(36).slice(2);
+    localStorage.setItem('voter',me);
+  }catch(e){return;}
+  mine=votes[ev.id]?.[me];
+  const all=Object.values(votes[ev.id]||{});
+  const before=ev.status.type.state==='pre';
+  box.append(el('h3','',`Fan vote (${all.length})`));
+  const row=el('div','vote');
+  [['h',sides[0].team.shortDisplayName],['d','Draw'],['a',sides[1].team.shortDisplayName]].forEach(([key,label])=>{
+    const pct=all.length?Math.round(all.filter(v=>v===key).length*100/all.length):0;
+    const b=el('button','',mine||!before?`${label} ${pct}%`:label);
+    b.setAttribute('aria-pressed',mine===key);
+    b.onclick=async e=>{
+      e.stopPropagation();
+      if(mine||!before)return;
+      try{
+        const r=await supa('votes',{method:'POST',body:JSON.stringify({match_id:ev.id,voter:me,pick:key})});
+        if(r.ok)loadVotes(ev.id);
+      }catch(x){}
+    };
+    row.append(b);
+  });
+  box.append(row);
+}
+function history(box,d,sides){
+  for(const c of sides){
+    const g=(d.lastFiveGames||d.boxscore?.form||[]).find(f=>f.team?.id===c.team.id);
+    const form=g?.events?.map(x=>x.gameResult).filter(Boolean).join(' ');
+    if(form)box.append(el('div','',`${c.team.shortDisplayName} last games: ${form}`));
+  }
+  const h=d.headToHeadGames?.[0];
+  if(!h?.events?.length)return;
+  box.append(el('h3','',`Head to head (${h.team?.displayName||''})`));
+  for(const x of h.events.slice(0,5))box.append(el('div','',`${(x.gameDate||'').slice(0,10)}: ${x.gameResult||''} ${x.score||''} against ${x.opponent?.displayName||''}`));
+}
+async function loadExtra(){
+  const file=async n=>{try{return await (await fetch(n,{cache:'no-store'})).json();}catch(e){return null;}};
+  const [o,slip,res]=await Promise.all(['odds.json','slip.json','results.json'].map(file));
+  odds=o||[];
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+  if(slip?.date===today&&slip.slips?.length){
+    $('slip').textContent='';
+    for(const sl of slip.slips){
+      $('slip').append(el('h3','',sl.name));
+      for(const p of sl.picks)$('slip').append(el('div','',`${p.match}: ${p.tip} @ ${p.odds} (est. ${p.chance}%)`));
+      $('slip').append(el('b','',`Total odds ${sl.total}. Chance all win: about ${sl.chance}%.`));
+    }
+  }
+  if(res?.length){
+    $('results').textContent='';
+    const count=r=>res.filter(x=>x.result===r).length;
+    $('results').append(el('b','',`Won ${count('won')} · Lost ${count('lost')}`));
+    const mark={won:'✅',lost:'❌',pending:'⏳'};
+    for(const x of res.slice(-30).reverse())$('results').append(el('div','',`${mark[x.result]||'❔'} ${x.date} ${x.match}: ${x.team} @ ${x.odds}`));
+  }
+}
+function extras(box,ev,sides){
+  chances(box,ev,sides);
+  voting(box,ev,sides);
+  if(!(ev.id in info))loadInfo(ev);
+  const d=info[ev.id];
+  if(!d){box.append(el('div','','Loading stats and lineups…'));return;}
+  if(d.failed){box.append(el('div','','Stats and lineups did not load.'));return;}
+  const teamStats=sides.map(c=>d.boxscore?.teams?.find(t=>t.team.id===c.team.id)?.statistics||[]);
+  const wanted={possessionPct:'Possession %',totalShots:'Shots',shotsOnTarget:'On target',wonCorners:'Corners',foulsCommitted:'Fouls'};
+  if(ev.status.type.state!=='pre')for(const [key,label] of Object.entries(wanted)){
+    const v=teamStats.map(list=>list.find(x=>x.name===key)?.displayValue);
+    if(v.every(x=>x===undefined))continue;
+    const row=el('div','stat');
+    row.append(el('b','',v[0]??'-'),el('span','',label),el('b','',v[1]??'-'));
+    box.append(row);
+  }
+  history(box,d,sides);
+  let any=false;
+  for(const c of sides){
+    const starters=d.rosters?.find(r=>r.team.id===c.team.id)?.roster?.filter(p=>p.starter)||[];
+    if(!starters.length)continue;
+    any=true;
+    box.append(el('h3','',c.team.displayName+' lineup'),el('div','',starters.map(p=>`${p.jersey||''} ${p.athlete.displayName}`).join(', ')));
+  }
+  if(!any)box.append(el('div','','Lineups are not available yet.'));
+}
+function drawScorers(data){
+  $('list').textContent='';
+  const list=data.stats?.find(x=>x.name==='goalsLeaders')?.leaders||[];
+  const t=el('table');
+  list.slice(0,20).forEach((p,i)=>{
+    const tr=el('tr');
+    const team=p.athlete.team?.displayName;
+    for(const v of [i+1,p.athlete.displayName+(team?', '+team:''),p.value])tr.append(el('td','',v));
+    t.append(tr);
+  });
+  $('list').append(t);
+  $('note').textContent=list.length?status():'No scorer list for this competition right now.';
+}
+const stamp=()=>new Date().toLocaleTimeString('en-GB',{timeZone:TZ});
+const sidesOf=ev=>[...ev.competitions[0].competitors].sort(a=>a.homeAway==='home'?-1:1);
+const isFav=ev=>sidesOf(ev).some(c=>favs.has(c.team.id));
+
+function beep(){
+  navigator.vibrate?.([300,100,300]);
+  if(!audio)return;
+  const o=audio.createOscillator();
+  o.frequency.value=880;o.connect(audio.destination);
+  o.start();o.stop(audio.currentTime+.6);
+}
+function checkGoals(events){
+  let goal=false;
+  for(const ev of events){
+    const total=sidesOf(ev).reduce((n,c)=>n+Number(c.score||0),0);
+    if(ev.status.type.state==='in'&&total>scores[ev.id])goal=true;
+    scores[ev.id]=total;
+  }
+  if(goal&&alerts)beep();
+}
+function details(ev,sides){
+  const box=el('div','extra');
+  const items=(ev.competitions[0].details||[]).filter(d=>d.scoringPlay||d.redCard||d.yellowCard);
+  for(const d of items){
+    const icon=d.redCard?'🟥':d.yellowCard?'🟨':'⚽';
+    const team=sides.find(c=>c.team.id===d.team?.id);
+    const note=d.ownGoal?' (own goal)':d.penaltyKick?' (penalty)':'';
+    box.append(el('div','',`${d.clock?.displayValue||''} ${icon} ${d.athletesInvolved?.[0]?.displayName||d.type?.text||''}${note}, ${team?.team.shortDisplayName||''}`));
+  }
+  if(!items.length)box.append(el('div','','No goals or cards to show.'));
+  const state=ev.status.type.state;
+  const text=state==='pre'
+    ?`${sides[0].team.displayName} vs ${sides[1].team.displayName}, ${new Date(ev.date).toLocaleString('en-GB',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'})}`
+    :`${sides[0].team.displayName} ${sides[0].score}-${sides[1].score} ${sides[1].team.displayName} (${ev.status.type.shortDetail})`;
+  const share=el('a','','Share on WhatsApp');
+  share.href='https://wa.me/?text='+encodeURIComponent(text+'\n'+location.href);
+  share.target='_blank';share.rel='noopener';
+  share.onclick=e=>e.stopPropagation();
+  extras(box,ev,sides);
+  box.append(share);
+  return box;
+}
+function draw(events){
+  shown=events;
+  const rank={in:0,pre:1,post:2};
+  events.sort((a,b)=>isFav(b)-isFav(a)||rank[a.status.type.state]-rank[b.status.type.state]||(a.order||0)-(b.order||0)||a.date.localeCompare(b.date));
+  $('list').textContent='';
+  let last='';
+  const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const q=plain($('search').value.trim());
+  const found=events.filter(ev=>!q||sidesOf(ev).some(c=>plain(c.team.displayName+' '+(c.team.shortDisplayName||'')).includes(q)));
+  if(q&&events.length&&!found.length)$('list').append(el('div','tag','No team found. Try All, or another day.'));
+  for(const ev of found){
+    const state=ev.status.type.state;
+    if(ev.league&&ev.league!==last)$('list').append(el('div','tag',last=ev.league));
+    const row=el('div','match'+(state==='in'?' live':''));
+    row.onclick=()=>{open.has(ev.id)?open.delete(ev.id):open.add(ev.id);draw(shown);};
+    const when=ev.status.type.name==='STATUS_SCHEDULED'
+      ?new Date(ev.date).toLocaleTimeString('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'})
+      :ev.status.type.shortDetail;
+    const teams=el('div');
+    const sides=sidesOf(ev);
+    for(const c of sides){
+      const line=el('div','team');
+      const id=c.team.id,on=favs.has(id);
+      const star=el('button','star'+(on?' on':''),on?'★':'☆');
+      star.setAttribute('aria-label','Favourite '+c.team.displayName);
+      star.onclick=e=>{
+        e.stopPropagation();
+        on?favs.delete(id):favs.add(id);
+        try{localStorage.setItem('favs',JSON.stringify([...favs]));}catch(x){}
+        draw(shown);
+      };
+      line.append(star);
+      if(c.team.logo){const img=el('img');img.src=c.team.logo;img.alt='';line.append(img);}
+      line.append(el('span','',c.team.shortDisplayName||c.team.displayName),el('b','',state==='pre'?'':c.score));
+      teams.append(line);
+    }
+    row.append(el('div','when',when),teams);
+    if(open.has(ev.id))row.append(details(ev,sides));
+    $('list').append(row);
+  }
+}
+function drawTable(data){
+  $('list').textContent='';
+  const groups=data.children||[];
+  for(const g of groups){
+    if(groups.length>1)$('list').append(el('div','tag',g.name));
+    const stat=(e,n)=>e.stats.find(s=>s.name===n)?.value??0;
+    const t=el('table');
+    const head=el('tr');
+    for(const h of ['#','Team','P','GD','Pts'])head.append(el('th','',h));
+    t.append(head);
+    [...g.standings.entries].sort((a,b)=>stat(a,'rank')-stat(b,'rank')).forEach((e,i)=>{
+      const tr=el('tr');
+      for(const v of [i+1,e.team.shortDisplayName||e.team.displayName,stat(e,'gamesPlayed'),stat(e,'pointDifferential'),stat(e,'points')])tr.append(el('td','',v));
+      t.append(tr);
+    });
+    $('list').append(t);
+  }
+  $('note').textContent=groups.length?status():'No table for this competition right now.';
+}
+async function load(clear){
+  const mine=++request;
+  savedAt='';
+  if(clear)shown=[];
+  if(view==='tips'||view==='about')return;
+  if(clear){$('list').textContent='';$('note').textContent='Loading…';}
+  try{
+    if(league==='all'&&(view==='table'||view==='scorers')){
+      $('list').textContent='';
+      $('note').textContent='Choose one league above to see this.';
+      return;
+    }
+    if(view==='table'){
+      const data=await get(`v2/sports/soccer/${league}/standings`);
+      if(mine===request)drawTable(data);
+      return;
+    }
+    if(view==='scorers'){
+      const data=await get(`site/v2/sports/soccer/${league}/statistics`);
+      if(mine===request)drawScorers(data);
+      return;
+    }
+    let events,failed=0;
+    const path=id=>`site/v2/sports/soccer/${id}/scoreboard`;
+    const date=new Date(Date.now()+day*864e5).toLocaleDateString('en-CA',{timeZone:TZ}).replaceAll('-','');
+    if(view==='live'||league==='all'){
+      const list=LEAGUES.slice(1);
+      const all=await Promise.allSettled(list.map(async([id,name],order)=>
+        ((await get(path(id)+(view==='live'?'':'?dates='+date))).events||[])
+          .filter(e=>view!=='live'||e.status.type.state==='in')
+          .map(e=>({...e,league:name,lid:id,order}))));
+      failed=all.filter(r=>r.status==='rejected').length;
+      if(failed===all.length)throw new Error('offline');
+      events=all.flatMap(r=>r.value||[]);
+    }else{
+      events=((await get(path(league)+'?dates='+date)).events||[]).map(e=>({...e,lid:league}));
+    }
+    if(mine!==request)return;
+    checkGoals(events);
+    draw(events);
+    events.filter(e=>open.has(e.id)&&e.status.type.state!=='post').forEach(loadInfo);
+    $('note').textContent=(events.length?status()+' Tap a match for details.':view==='live'?'No live matches right now.':'No matches on this day.')
+      +(failed?` ${failed} leagues did not load.`:'');
+  }catch(e){
+    if(mine===request)$('note').textContent='Could not get scores. Check your internet; trying again shortly.';
+  }
+}
+function render(){
+  const tables=view==='table'||view==='scorers',tips=view==='tips',about=view==='about';
+  if(tables&&league==='all')league='eng.1';
+  tabs($('leagues'),tables?LEAGUES.slice(1):LEAGUES,league,k=>{league=k;render();});
+  tabs($('views'),VIEWS,view,k=>{view=k;render();});
+  tabs($('days'),DAYS,day,k=>{day=k;render();});
+  tabs($('bar'),BAR,view==='scorers'?'table':view,k=>{view=k;if(k==='matches')league='all';scrollTo(0,0);render();});
+  $('tipspage').hidden=!tips;
+  $('leagues').hidden=view==='live'||tips||about;
+  $('about').hidden=!about;
+  $('views').hidden=!tables;
+  $('days').hidden=view!=='matches';
+  $('search').hidden=tables||tips||about;
+  $('note').hidden=$('list').hidden=tips||about;
+  $('bell').textContent=alerts?'🔔':'🔕';
+  $('bell').setAttribute('aria-pressed',alerts);
+  load(true);
+}
+$('bell').onclick=()=>{alerts=!alerts;if(alerts){audio??=new AudioContext();audio.resume();beep();}render();};
+async function loadTip(){
+  try{
+    const t=await (await fetch('tip.json',{cache:'no-store'})).json();
+    const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+    if(t.date===today&&t.tip)$('tip').textContent=`${t.match}\n${t.tip}${t.odds?' @ '+t.odds:''}`;
+  }catch(e){}
+}
+loadTip();
+loadExtra();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+$('search').oninput=()=>draw(shown);
+render();
+let tick=0;
+setInterval(()=>{if(!document.hidden&&(league!=='all'||view==='live'||++tick%2===0))load(false);},30000);
+</script>
+</body>
+</html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoalPulse: Live Football Scores in Uganda Time</title>
