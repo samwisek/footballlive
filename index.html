@@ -121,6 +121,30 @@ body{padding-bottom:90px}
 #hits button{border-color:var(--pitch);font-size:.85rem;padding:6px 12px}
 #days button{white-space:pre-line;line-height:1.35;font-size:.85rem;padding:7px 4px}
 #days button::first-line{font-size:.95rem}
+.extra{font-size:.9rem;border:0;padding-top:4px;cursor:default}
+.sec,.extra>h3{margin-top:12px}
+.sec{background:var(--bg);border-radius:14px;padding:12px}
+.sec h3{font:700 1rem 'Barlow Condensed',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--pitch);text-align:center;margin:0 0 8px}
+.muted{color:var(--mute);font-size:.8rem;text-align:center;margin-top:6px}
+.event{display:flex;gap:8px;align-items:center;padding:4px 0}
+.event.away{flex-direction:row-reverse;text-align:right}
+.min{min-width:34px;color:var(--mute)}
+.heads{display:flex;justify-content:space-between;margin-bottom:8px}
+.extra .stat{display:grid;grid-template-columns:44px 1fr 44px;text-align:center;padding:4px 0 2px}
+.extra .stat span{color:var(--mute)}
+.bar{display:flex;gap:3px;height:7px;margin-bottom:8px}
+.extra .bar i{border-radius:9px;background:var(--pitch);min-width:3px}
+.extra .bar i+i{background:var(--gold)}
+.form{display:flex;align-items:center;gap:6px;padding:4px 0}
+.form span{flex:1}
+.form i{width:24px;height:24px;border-radius:7px;display:grid;place-content:center;font-style:normal;font-weight:700;font-size:.75rem;color:#fff;background:#7b8a82}
+.form i.win{background:#149954}
+.form i.loss{background:#d93a4e}
+.form small{color:var(--mute)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.player{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.player i{min-width:20px;font-style:normal;font-weight:700;color:var(--pitch)}
+.extra a.share{display:block;text-align:center;background:#149954;color:#fff;border-radius:12px;padding:11px;margin-top:12px;text-decoration:none}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
@@ -254,6 +278,7 @@ function voting(box,ev,sides){
   mine=votes[ev.id]?.[me];
   const all=Object.values(votes[ev.id]||{});
   const before=ev.status.type.state==='pre';
+  if(!before&&!all.length)return;
   box.append(el('h3','',`Fan vote (${all.length})`));
   const row=el('div','vote');
   [['h',sides[0].team.shortDisplayName],['d','Draw'],['a',sides[1].team.shortDisplayName]].forEach(([key,label])=>{
@@ -273,15 +298,25 @@ function voting(box,ev,sides){
   box.append(row);
 }
 function history(box,d,sides){
-  for(const c of sides){
-    const g=(d.lastFiveGames||d.boxscore?.form||[]).find(f=>f.team?.id===c.team.id);
-    const form=g?.events?.map(x=>x.gameResult).filter(Boolean).join(' ');
-    if(form)box.append(el('div','',`${c.team.shortDisplayName} last games: ${form}`));
+  const forms=sides.map(c=>(d.lastFiveGames||d.boxscore?.form||[]).find(f=>f.team?.id===c.team.id)?.events?.map(x=>x.gameResult).filter(Boolean)||[]);
+  if(forms.some(f=>f.length)){
+    const sec=section(box,'Recent form');
+    forms.forEach((form,i)=>{
+      const row=el('div','form');
+      row.append(el('span','',sides[i].team.shortDisplayName));
+      for(const r of form)row.append(el('i',{W:'win',L:'loss'}[r]||'draw',r));
+      sec.append(row);
+    });
+    sec.append(el('div','muted','W = won, D = drew, L = lost'));
   }
   const h=d.headToHeadGames?.[0];
   if(!h?.events?.length)return;
-  box.append(el('h3','',`Head to head (${h.team?.displayName||''})`));
-  for(const x of h.events.slice(0,5))box.append(el('div','',`${(x.gameDate||'').slice(0,10)}: ${x.gameResult||''} ${x.score||''} against ${x.opponent?.displayName||''}`));
+  const sec=section(box,`Head to head (${h.team?.displayName||''})`);
+  for(const x of h.events.slice(0,5)){
+    const row=el('div','form');
+    row.append(el('i',{W:'win',L:'loss'}[x.gameResult]||'draw',x.gameResult||'-'),el('span','',`${x.opponent?.displayName||''}`),el('b','',x.score||''),el('small','',(x.gameDate||'').slice(0,10)));
+    sec.append(row);
+  }
 }
 async function loadExtra(){
   const file=async n=>{try{return await (await fetch(n,{cache:'no-store'})).json();}catch(e){return null;}};
@@ -304,31 +339,50 @@ async function loadExtra(){
     for(const x of res.slice(-30).reverse())$('results').append(el('div','',`${mark[x.result]||'❔'} ${x.date} ${x.match}: ${x.team} @ ${x.odds}`));
   }
 }
+function teamsHead(sec,sides){
+  const head=el('div','heads');
+  head.append(el('b','',sides[0].team.shortDisplayName),el('b','',sides[1].team.shortDisplayName));
+  sec.append(head);
+}
 function extras(box,ev,sides){
   chances(box,ev,sides);
   voting(box,ev,sides);
   if(!(ev.id in info))loadInfo(ev);
   const d=info[ev.id];
-  if(!d){box.append(el('div','','Loading stats and lineups…'));return;}
-  if(d.failed){box.append(el('div','','Stats and lineups did not load.'));return;}
+  if(!d){box.append(el('div','muted','Loading stats and lineups…'));return;}
+  if(d.failed){box.append(el('div','muted','Stats and lineups did not load.'));return;}
   const teamStats=sides.map(c=>d.boxscore?.teams?.find(t=>t.team.id===c.team.id)?.statistics||[]);
-  const wanted={possessionPct:'Possession %',totalShots:'Shots',shotsOnTarget:'On target',wonCorners:'Corners',foulsCommitted:'Fouls'};
-  if(ev.status.type.state!=='pre')for(const [key,label] of Object.entries(wanted)){
-    const v=teamStats.map(list=>list.find(x=>x.name===key)?.displayValue);
-    if(v.every(x=>x===undefined))continue;
-    const row=el('div','stat');
-    row.append(el('b','',v[0]??'-'),el('span','',label),el('b','',v[1]??'-'));
-    box.append(row);
+  const wanted={possessionPct:'Possession %',totalShots:'Shots',shotsOnTarget:'Shots on target',wonCorners:'Corners',foulsCommitted:'Fouls'};
+  if(ev.status.type.state!=='pre'){
+    let sec;
+    for(const [key,label] of Object.entries(wanted)){
+      const v=teamStats.map(list=>list.find(x=>x.name===key)?.displayValue);
+      if(v.every(x=>x===undefined))continue;
+      if(!sec){sec=section(box,'Match stats');teamsHead(sec,sides);}
+      const n=v.map(x=>parseFloat(x)||0),total=n[0]+n[1];
+      const row=el('div','stat');
+      row.append(el('b','',v[0]??'-'),el('span','',label),el('b','',v[1]??'-'));
+      const bar=el('div','bar');
+      for(const x of n){const part=el('i');part.style.flex=total?x:1;bar.append(part);}
+      sec.append(row,bar);
+    }
   }
   history(box,d,sides);
-  let any=false;
-  for(const c of sides){
-    const starters=d.rosters?.find(r=>r.team.id===c.team.id)?.roster?.filter(p=>p.starter)||[];
-    if(!starters.length)continue;
-    any=true;
-    box.append(el('h3','',c.team.displayName+' lineup'),el('div','',starters.map(p=>`${p.jersey||''} ${p.athlete.displayName}`).join(', ')));
-  }
-  if(!any)box.append(el('div','','Lineups are not available yet.'));
+  const squads=sides.map(c=>d.rosters?.find(r=>r.team.id===c.team.id)?.roster?.filter(p=>p.starter)||[]);
+  const sec=section(box,'Lineups');
+  if(!squads.some(x=>x.length)){sec.append(el('div','muted','Lineups are not available yet.'));return;}
+  const cols=el('div','cols');
+  squads.forEach((players,i)=>{
+    const col=el('div');
+    col.append(el('b','',sides[i].team.shortDisplayName));
+    for(const p of players){
+      const line=el('div','player');
+      line.append(el('i','',p.jersey||''),el('span','',p.athlete.displayName));
+      col.append(line);
+    }
+    cols.append(col);
+  });
+  sec.append(cols);
 }
 function drawScorers(data){
   $('list').textContent='';
@@ -363,25 +417,36 @@ function checkGoals(events){
   }
   if(goal&&alerts)beep();
 }
+function section(box,title){
+  const d=el('div','sec');
+  d.append(el('h3','',title));
+  box.append(d);
+  return d;
+}
 function details(ev,sides){
   const box=el('div','extra');
+  box.onclick=e=>e.stopPropagation();
   const items=(ev.competitions[0].details||[]).filter(d=>d.scoringPlay||d.redCard||d.yellowCard);
-  for(const d of items){
-    const icon=d.redCard?'🟥':d.yellowCard?'🟨':'⚽';
-    const team=sides.find(c=>c.team.id===d.team?.id);
-    const note=d.ownGoal?' (own goal)':d.penaltyKick?' (penalty)':'';
-    box.append(el('div','',`${d.clock?.displayValue||''} ${icon} ${d.athletesInvolved?.[0]?.displayName||d.type?.text||''}${note}, ${team?.team.shortDisplayName||''}`));
-  }
-  if(!items.length)box.append(el('div','','No goals or cards to show.'));
   const state=ev.status.type.state;
+  if(state!=='pre'){
+    const sec=section(box,'Goals and cards');
+    for(const d of items){
+      const away=d.team?.id===sides[1].team.id;
+      const icon=d.redCard?'🟥':d.yellowCard?'🟨':'⚽';
+      const note=d.ownGoal?' (own goal)':d.penaltyKick?' (penalty)':'';
+      const row=el('div','event'+(away?' away':''));
+      row.append(el('b','min',d.clock?.displayValue||''),el('span','',icon),el('span','',(d.athletesInvolved?.[0]?.displayName||d.type?.text||'')+note));
+      sec.append(row);
+    }
+    if(!items.length)sec.append(el('div','muted','No goals or cards to show.'));
+  }
+  extras(box,ev,sides);
   const text=state==='pre'
     ?`${sides[0].team.displayName} vs ${sides[1].team.displayName}, ${new Date(ev.date).toLocaleString('en-GB',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'})}`
     :`${sides[0].team.displayName} ${sides[0].score}-${sides[1].score} ${sides[1].team.displayName} (${ev.status.type.shortDetail})`;
-  const share=el('a','','Share on WhatsApp');
+  const share=el('a','share','Share on WhatsApp');
   share.href='https://wa.me/?text='+encodeURIComponent(text+'\n'+location.href);
   share.target='_blank';share.rel='noopener';
-  share.onclick=e=>e.stopPropagation();
-  extras(box,ev,sides);
   box.append(share);
   return box;
 }
