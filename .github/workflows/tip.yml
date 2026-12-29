@@ -1,7 +1,10 @@
 name: Daily free tip
 on:
   schedule:
-    - cron: "17 3 * * *"   # about 6:17am Uganda time
+    - cron: "17 1 * * *"
+    - cron: "47 2 * * *"
+    - cron: "17 4 * * *"
+    - cron: "17 7 * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,4 +27,4 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Daily tip"
           git push
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
