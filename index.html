@@ -114,6 +114,13 @@ body{padding-bottom:90px}
 #about h2{font-size:1rem;margin-bottom:6px}
 #about a{color:var(--pitch);font-weight:700}
 .badge{width:20px;height:20px;object-fit:contain;vertical-align:-4px;margin-right:7px;background:#fff;border-radius:50%;padding:1px}
+#search{border:2px solid var(--line);border-radius:999px;padding:13px 18px 13px 46px;margin-top:14px;box-shadow:0 4px 14px #0000001a;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%230b9a55' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6'/%3E%3Cpath d='m14 14 4 4'/%3E%3C/svg%3E") no-repeat 18px center}
+#search:focus{border-color:var(--pitch);outline:0;box-shadow:0 0 0 4px #0b7a4533}
+#hits{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#hits[hidden]{display:none}
+#hits button{border-color:var(--pitch);font-size:.85rem;padding:6px 12px}
+#days button{white-space:pre-line;line-height:1.35;font-size:.85rem;padding:7px 4px}
+#days button::first-line{font-size:.95rem}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
@@ -140,7 +147,8 @@ body{padding-bottom:90px}
 <nav id="leagues" aria-label="League"></nav>
 <nav id="views" aria-label="View"></nav>
 <nav id="days" aria-label="Day"></nav>
-<input id="search" type="search" placeholder="Search team" aria-label="Search team">
+<input id="search" type="search" placeholder="Search team or league" aria-label="Search team or league" autocomplete="off">
+<div id="hits"></div>
 <p id="note" role="status"></p>
 <main id="list"></main>
 <nav id="bar" aria-label="Main menu"></nav>
@@ -385,8 +393,16 @@ function draw(events){
   let last='';
   const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const q=plain($('search').value.trim());
-  const found=events.filter(ev=>!q||sidesOf(ev).some(c=>plain(c.team.displayName+' '+(c.team.shortDisplayName||'')).includes(q)));
-  if(q&&events.length&&!found.length)$('list').append(el('div','tag','No team found. Try All, or another day.'));
+  const leagueName=ev=>ev.league&&typeof ev.league==='string'?ev.league:(LEAGUES.find(l=>l[0]===ev.lid)?.[1]||'');
+  const found=events.filter(ev=>!q||plain(leagueName(ev)).includes(q)||sidesOf(ev).some(c=>plain(c.team.displayName+' '+(c.team.shortDisplayName||'')).includes(q)));
+  $('hits').textContent='';
+  if(q)for(const [id,name] of LEAGUES.slice(1).filter(l=>plain(l[1]).includes(q)).slice(0,6)){
+    const b=el('button','',name);
+    if(logos[id])b.prepend(badge(id));
+    b.onclick=()=>{$('search').value='';$('hits').textContent='';league=id;view='matches';render();};
+    $('hits').append(b);
+  }
+  if(q&&!found.length)$('list').append(el('div','tag','No matches found. Try All, or another day.'));
   for(const ev of found){
     const state=ev.status.type.state;
     if(ev.league&&ev.league!==last){
@@ -494,7 +510,7 @@ function render(){
   if(tables&&league==='all')league='eng.1';
   tabs($('leagues'),tables?LEAGUES.slice(1):LEAGUES,league,k=>{league=k;render();});
   tabs($('views'),VIEWS,view,k=>{view=k;render();});
-  tabs($('days'),DAYS,day,k=>{day=k;render();});
+  tabs($('days'),DAYS.map(([k,label])=>[k,label+'\n'+new Date(Date.now()+k*864e5).toLocaleDateString('en-GB',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'})]),day,k=>{day=k;render();});
   tabs($('bar'),BAR,view==='scorers'?'table':view,k=>{view=k;if(k==='matches')league='all';scrollTo(0,0);render();});
   decorate();
   $('tipspage').hidden=!tips;
@@ -503,6 +519,7 @@ function render(){
   $('views').hidden=!tables;
   $('days').hidden=view!=='matches';
   $('search').hidden=tables||tips||about;
+  $('hits').hidden=$('search').hidden;
   $('note').hidden=$('list').hidden=tips||about;
   $('bell').textContent=alerts?'🔔':'🔕';
   $('bell').setAttribute('aria-pressed',alerts);
