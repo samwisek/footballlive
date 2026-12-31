@@ -198,12 +198,26 @@ tr:nth-child(even) td{background:var(--bg)}
 #favbtn[hidden]{display:none}
 #favbtn[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a00}
 .copyright{text-align:center;color:var(--mute);font-size:.75rem;padding:16px 0 8px}
+#alert-settings{margin:0 0 12px}
+#alert-settings h2{margin-bottom:4px}
+#alert-settings p{font-size:.82rem;color:var(--mute);margin:8px 0}
+.alert-option{display:flex;align-items:center;gap:8px;padding:8px 0}
+.alert-option input{width:18px;height:18px;accent-color:#0b7a45}
+#test-alert{width:100%;margin-top:4px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
 </head>
 <body>
-<header><img src="icon-192.png" alt="" width="46" height="46"><div><h1>Goal<span>Pulse</span></h1><p>Live scores and tips, Uganda time</p></div><button id="bell" aria-label="Goal alerts">🔕</button></header>
+<header><img src="icon-192.png" alt="" width="46" height="46"><div><h1>Goal<span>Pulse</span></h1><p>Live scores and tips, Uganda time</p></div><button id="bell" type="button" aria-label="Favorite-team alert settings" aria-controls="alert-settings" aria-expanded="false">🔕</button></header>
+<section id="alert-settings" class="panel" hidden>
+<h2>Favorite-team alerts</h2>
+<p>Alerts are checked while Matches or Live is open and this tab is active. Kickoff reminders require Matches. Closing the page or switching to another view pauses checks.</p>
+<label class="alert-option"><input id="goal-alerts" type="checkbox"> Goal alerts in favorite-team matches</label>
+<label class="alert-option"><input id="kickoff-alerts" type="checkbox"> Reminder 15 minutes before kickoff</label>
+<button id="test-alert" type="button">Send test alert</button>
+<p id="alert-status" role="status" aria-live="polite"></p>
+</section>
 <div id="tipspage" hidden>
 <section id="tipbox">
 <h2>Free tip of the day</h2>
@@ -276,8 +290,16 @@ function tabs(box,items,current,pick){
 }
 const VIEWS=[['table','Table'],['scorers','Top scorers']];
 const BAR=[['matches','Matches'],['live','Live'],['tips','Tips'],['table','Tables'],['about','About']];
-let view='matches',alerts=false,audio,scores={},open=new Set(),shown=[],favs=new Set();
+let view='matches',scores={},open=new Set(),shown=[],favs=new Set();
+const alertPrefs={goals:false,kickoff:false};
+let kickoffNotified=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('favs'))||[]);}catch(e){}
+try{
+  const saved=JSON.parse(localStorage.getItem('alertPrefs'))||{};
+  alertPrefs.goals=saved.goals===true;
+  alertPrefs.kickoff=saved.kickoff===true;
+}catch(e){}
+try{kickoffNotified=new Set(JSON.parse(localStorage.getItem('kickoffNotified'))||[]);}catch(e){}
 const api='https://site.api.espn.com/apis/';
 let savedAt='';
 const info={},infoAt={};
@@ -543,21 +565,57 @@ const isFav=ev=>sidesOf(ev).some(c=>favs.has(c.team.id));
 
 function beep(){
   navigator.vibrate?.([300,100,300]);
-  if(!audio)return;
-  const o=audio.createOscillator();
-  audio.resume();
-  const g=audio.createGain();g.gain.value=.3;
-  o.frequency.value=880;o.connect(g).connect(audio.destination);
-  o.start();o.stop(audio.currentTime+.6);
+}
+function setAlertStatus(message){$('alert-status').textContent=message;}
+function saveAlertPrefs(){
+  try{localStorage.setItem('alertPrefs',JSON.stringify(alertPrefs));return true;}
+  catch(error){setAlertStatus(`Could not save alert choices on this device: ${error.message}`);return false;}
+}
+function updateAlertStatus(){
+  if(!('Notification' in window)){setAlertStatus('This browser does not support notifications.');return;}
+  if(Notification.permission==='denied'){setAlertStatus('Notifications are blocked in browser settings.');return;}
+  if((alertPrefs.goals||alertPrefs.kickoff)&&Notification.permission!=='granted'){setAlertStatus('Alerts are selected, but browser permission is not enabled. Use Send test alert to allow notifications.');return;}
+  if(!favs.size){setAlertStatus('Star one or more teams in the match list to receive their alerts.');return;}
+  if(!alertPrefs.goals&&!alertPrefs.kickoff){setAlertStatus('Choose an alert type. Your browser will ask for notification permission.');return;}
+  setAlertStatus(`Alerts are on for ${favs.size} favorite team${favs.size===1?'':'s'} on this device.`);
+}
+async function requestNotificationPermission(){
+  if(!('Notification' in window)){setAlertStatus('This browser does not support notifications.');return false;}
+  if(Notification.permission==='granted')return true;
+  if(Notification.permission==='denied'){setAlertStatus('Notifications are blocked in browser settings.');return false;}
+  try{
+    if(await Notification.requestPermission()==='granted')return true;
+    setAlertStatus('Notification permission was not granted.');
+  }catch(error){setAlertStatus(`Could not request notification permission: ${error.message}`);}
+  return false;
+}
+function notify(title,body,tag){
+  if(!('Notification' in window)||Notification.permission!=='granted')return false;
+  try{new Notification(title,{body,icon:'icon-192.png',tag});return true;}
+  catch(error){setAlertStatus(`Could not send alert: ${error.message}`);return false;}
 }
 function checkGoals(events){
   let goal=false;
+  const now=Date.now();
   for(const ev of events){
-    const total=sidesOf(ev).reduce((n,c)=>n+Number(c.score||0),0);
-    if(ev.status.type.state==='in'&&total>scores[ev.id])goal=true;
+    const sides=sidesOf(ev);
+    const total=sides.reduce((n,c)=>n+Number(c.score||0),0);
+    const hasPrevious=Object.prototype.hasOwnProperty.call(scores,ev.id);
+    if(alertPrefs.goals&&hasPrevious&&ev.status.type.state==='in'&&total>scores[ev.id]&&sides.some(c=>favs.has(c.team.id))){
+      const score=sides.map(c=>`${c.team.displayName} ${c.score||0}`).join(' – ');
+      goal=notify('Goal in a favorite-team match',score,`goal-${ev.id}-${total}`)||goal;
+    }
+    if(alertPrefs.kickoff&&ev.status.type.state==='pre'&&sides.some(c=>favs.has(c.team.id))&&!kickoffNotified.has(ev.id)){
+      const remaining=Date.parse(ev.date)-now;
+      if(remaining>=0&&remaining<=15*60*1000&&notify('Kickoff in 15 minutes',`${sides[0].team.displayName} vs ${sides[1].team.displayName}`,`kickoff-${ev.id}`)){
+        kickoffNotified.add(ev.id);
+        try{localStorage.setItem('kickoffNotified',JSON.stringify([...kickoffNotified].slice(-100)));}
+        catch(error){setAlertStatus(`Could not save reminder history on this device: ${error.message}`);}
+      }
+    }
     scores[ev.id]=total;
   }
-  if(goal&&alerts)beep();
+  if(goal)beep();
 }
 function section(box,title){
   const d=el('div','sec');
@@ -640,6 +698,7 @@ function draw(events){
         e.stopPropagation();
         on?favs.delete(id):favs.add(id);
         try{localStorage.setItem('favs',JSON.stringify([...favs]));}catch(x){}
+        updateAlertStatus();
         draw(shown);
       };
       line.append(star);
@@ -739,11 +798,31 @@ function render(){
   $('favbtn').hidden=$('search').hidden;
   showFavButton();
   $('note').hidden=$('list').hidden=tips||about;
-  $('bell').textContent=alerts?'🔔':'🔕';
-  $('bell').setAttribute('aria-pressed',alerts);
+  $('bell').textContent=alertPrefs.goals||alertPrefs.kickoff?'🔔':'🔕';
   load(true);
 }
-$('bell').onclick=()=>{alerts=!alerts;if(alerts){audio??=new AudioContext();audio.resume();beep();}render();};
+$('goal-alerts').checked=alertPrefs.goals;
+$('kickoff-alerts').checked=alertPrefs.kickoff;
+$('bell').onclick=()=>{
+  const panel=$('alert-settings');
+  panel.hidden=!panel.hidden;
+  $('bell').setAttribute('aria-expanded',String(!panel.hidden));
+  updateAlertStatus();
+};
+async function setAlertPreference(name,input){
+  if(input.checked&&!await requestNotificationPermission()){input.checked=false;return;}
+  alertPrefs[name]=input.checked;
+  const saved=saveAlertPrefs();
+  $('bell').textContent=alertPrefs.goals||alertPrefs.kickoff?'🔔':'🔕';
+  if(saved)updateAlertStatus();
+}
+$('goal-alerts').onchange=e=>setAlertPreference('goals',e.target);
+$('kickoff-alerts').onchange=e=>setAlertPreference('kickoff',e.target);
+$('test-alert').onclick=async()=>{
+  if(await requestNotificationPermission()&&notify('GoalPulse test alert','Your browser notifications are working.','goalpulse-test')){
+    setAlertStatus('Test alert sent. Alerts are enabled on this device.');
+  }
+};
 async function loadTip(){
   try{
     const t=await (await fetch('tip.json',{cache:'no-store'})).json();
