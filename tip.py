@@ -16,10 +16,6 @@ def save(name, data):
     with open(name, "w") as f:
         json.dump(data, f)
 
-# already done today: stop before using any API requests
-if load("tip.json", {}).get("date") == today and "slips" in load("slip.json", {}):
-    raise SystemExit("Today's tips are already posted")
-
 KEY = os.environ["ODDS_API_KEY"]
 BASE = "https://api.the-odds-api.com/v4/sports"
 LEAGUES = {"soccer_epl": "eng.1", "soccer_spain_la_liga": "esp.1",
