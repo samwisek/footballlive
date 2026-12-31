@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GoalPulse: Live Football Scores in Uganda Time</title>
-<meta name="description" content="Live football scores, results, fixtures and league tables with Uganda kickoff times. Premier League, La Liga, Champions League, CAF and more.">
+<title>GoalPulse: Live Football Scores, Results & Fixtures</title>
+<meta name="description" content="Live football scores, results, fixtures and league tables, with kickoff times shown in your local time zone. Premier League, La Liga, Champions League, CAF and more.">
 <link rel="canonical" href="https://goalpulselive.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GoalPulse">
-<meta property="og:title" content="GoalPulse: Live Football Scores in Uganda Time">
-<meta property="og:description" content="Live football scores, results, fixtures and league tables with Uganda kickoff times. Premier League, La Liga, Champions League, CAF and more.">
+<meta property="og:title" content="GoalPulse: Live Football Scores, Results & Fixtures">
+<meta property="og:description" content="Live football scores, results, fixtures and league tables, with kickoff times shown in your local time zone. Premier League, La Liga, Champions League, CAF and more.">
 <meta property="og:url" content="https://goalpulselive.vercel.app/">
 <meta property="og:image" content="https://goalpulselive.vercel.app/icon-512.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"GoalPulse","url":"https://goalpulselive.vercel.app/"}</script>
@@ -209,7 +209,7 @@ tr:nth-child(even) td{background:var(--bg)}
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
 </head>
 <body>
-<header><img src="icon-192.png" alt="" width="46" height="46"><div><h1>Goal<span>Pulse</span></h1><p>Live scores and tips, Uganda time</p></div><button id="bell" type="button" aria-label="Favorite-team alert settings" aria-controls="alert-settings" aria-expanded="false">🔕</button></header>
+<header><img src="icon-192.png" alt="" width="46" height="46"><div><h1>Goal<span>Pulse</span></h1><p>Live scores and tips · your local time</p></div><button id="bell" type="button" aria-label="Favorite-team alert settings" aria-controls="alert-settings" aria-expanded="false">🔕</button></header>
 <section id="alert-settings" class="panel" hidden>
 <h2>Favorite-team alerts</h2>
 <p>Alerts are checked while Matches or Live is open and this tab is active. Kickoff reminders require Matches. Closing the page or switching to another view pauses checks.</p>
@@ -229,7 +229,7 @@ tr:nth-child(even) td{background:var(--bg)}
 <details class="panel" open><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
 </div>
 <div id="about" hidden>
-<div class="panel"><h2>About GoalPulse</h2><p>GoalPulse shows football live scores today, results, fixtures, league tables and top scorers for fans in Uganda. Live football scores, tables and a free daily tip, with kickoff times in Uganda time.</p></div>
+<div class="panel"><h2>About GoalPulse</h2><p>GoalPulse shows football live scores, results, fixtures, league tables and top scorers for football fans. Kickoff times are automatically shown in your device’s local time zone.</p></div>
 <div class="panel"><h2>How tips are picked</h2><p>The free tip and bet slip are chosen automatically from bookmaker odds and each team’s goal record. They don’t study team news or injuries, and they can lose. Past free tips, won and lost, are listed under Tips.</p></div>
 <div class="panel"><h2>Bet responsibly</h2><p>18+ only. Bet only money you can afford to lose and never chase losses. If betting is causing you problems, stop and talk to someone you trust.</p></div>
 <div class="panel"><h2>Your data</h2><p>Favourite teams are saved on your phone. A fan vote is stored online with a random ID, not your name.</p></div>
@@ -247,7 +247,14 @@ tr:nth-child(even) td{background:var(--bg)}
 <footer class="copyright">&copy; <span id="copyright-year"></span> GoalPulse. All rights reserved.</footer>
 <script>
 document.getElementById('copyright-year').textContent = new Date().getFullYear();
-const TZ='Africa/Kampala';
+const TIP_DATA_TIME_ZONE='Africa/Kampala';
+const tipDataDate=()=>new Date().toLocaleDateString('en-CA',{timeZone:TIP_DATA_TIME_ZONE});
+const dateAtOffset=offset=>{
+  const date=new Date();
+  date.setHours(12,0,0,0);
+  date.setDate(date.getDate()+offset);
+  return date;
+};
 const LEAGUES=[['all','All'],['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League'],['uefa.europa.conf','Conference League'],['eng.2','Championship'],['eng.fa','FA Cup'],['eng.league_cup','Carabao Cup'],['esp.copa_del_rey','Copa del Rey'],['ned.1','Netherlands'],['por.1','Portugal'],['tur.1','Turkey'],['bel.1','Belgium'],['sco.1','Scotland'],['caf.nations','AFCON'],['caf.confed','CAF Confederation Cup'],['rsa.1','South Africa'],['usa.1','MLS'],['mex.1','Mexico'],['bra.1','Brazil'],['arg.1','Argentina'],['esp.2','La Liga 2'],['ita.2','Serie B'],['ger.2','2. Bundesliga'],['fra.2','Ligue 2'],['eng.3','League One'],['eng.4','League Two'],['eng.5','National League'],['gre.1','Greece'],['aut.1','Austria'],['sui.1','Switzerland'],['den.1','Denmark'],['nor.1','Norway'],['swe.1','Sweden'],['rus.1','Russia'],['jpn.1','Japan'],['chn.1','China'],['aus.1','Australia'],['ind.1','India'],['col.1','Colombia'],['chi.1','Chile'],['per.1','Peru'],['uru.1','Uruguay'],['conmebol.libertadores','Libertadores'],['conmebol.sudamericana','Sudamericana'],['uefa.nations','Nations League'],['fifa.world','World Cup'],['fifa.cwc','Club World Cup']];
 let logos={};
 try{logos=JSON.parse(localStorage.getItem('logos'))||{};}catch(e){}
@@ -314,7 +321,7 @@ async function get(url,keep=true){
     let old;
     try{old=keep&&view!=='live'&&JSON.parse(localStorage.getItem('c:'+url));}catch(e){}
     if(!old)throw err;
-    savedAt=new Date(old.t).toLocaleString('en-GB',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'});
+    savedAt=new Date(old.t).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
     return old.data;
   }
 }
@@ -402,7 +409,7 @@ async function loadExtra(){
   const file=async n=>{try{return await (await fetch(n,{cache:'no-store'})).json();}catch(e){return null;}};
   const [o,slip,res]=await Promise.all(['odds.json','slip.json','results.json'].map(file));
   odds=o||[];
-  const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+  const today=tipDataDate();
   if(slip?.date===today&&slip.slips?.length){
     $('slip').textContent='';
     for(const sl of slip.slips){
@@ -491,14 +498,14 @@ function fixtures(box,ev,sides){
       const me=cs.find(c=>c.team.id===id),other=cs.find(c=>c.team.id!==id);
       if(!me||!other)continue;
       const row=el('div','form');
-      const date=new Date(g.date).toLocaleDateString('en-GB',{timeZone:TZ,day:'numeric',month:'short'});
+      const date=new Date(g.date).toLocaleDateString(undefined,{day:'numeric',month:'short'});
       const name=(me.homeAway==='home'?'vs ':'at ')+(other.team.shortDisplayName||other.team.displayName);
       if(done){
         const a=Number(goalsOf(me)),b=Number(goalsOf(other));
         const r=me.winner?'W':other.winner?'L':a===b?'D':a>b?'W':'L';
         row.append(el('i',{W:'win',L:'loss'}[r]||'draw',r),el('span','',name),el('b','',`${a}-${b}`),el('small','',date));
       }else{
-        const time=new Date(g.date).toLocaleTimeString('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
+        const time=new Date(g.date).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
         row.append(el('span','',name),el('small','',`${date}, ${time}`));
       }
       sec.append(row);
@@ -559,7 +566,7 @@ function drawScorers(data){
   $('list').append(t);
   $('note').textContent=list.length?status():'No scorer list for this competition right now.';
 }
-const stamp=()=>new Date().toLocaleTimeString('en-GB',{timeZone:TZ});
+const stamp=()=>new Date().toLocaleTimeString();
 const sidesOf=ev=>[...ev.competitions[0].competitors].sort(a=>a.homeAway==='home'?-1:1);
 const isFav=ev=>sidesOf(ev).some(c=>favs.has(c.team.id));
 
@@ -642,7 +649,7 @@ function details(ev,sides){
   }
   extras(box,ev,sides);
   const text=state==='pre'
-    ?`${sides[0].team.displayName} vs ${sides[1].team.displayName}, ${new Date(ev.date).toLocaleString('en-GB',{timeZone:TZ,dateStyle:'medium',timeStyle:'short'})}`
+    ?`${sides[0].team.displayName} vs ${sides[1].team.displayName}, ${new Date(ev.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}`
     :`${sides[0].team.displayName} ${sides[0].score}-${sides[1].score} ${sides[1].team.displayName} (${ev.status.type.shortDetail})`;
   const share=el('a','share','Share on WhatsApp');
   share.href='https://wa.me/?text='+encodeURIComponent(text+'\n'+location.href);
@@ -685,7 +692,7 @@ function draw(events){
     const row=el('div','match'+(state==='in'?' live':''));
     row.onclick=()=>{open.has(ev.id)?open.delete(ev.id):open.add(ev.id);draw(shown);};
     const when=ev.status.type.name==='STATUS_SCHEDULED'
-      ?new Date(ev.date).toLocaleTimeString('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'})
+      ?new Date(ev.date).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})
       :ev.status.type.shortDetail;
     const teams=el('div');
     const sides=sidesOf(ev);
@@ -754,7 +761,7 @@ async function load(clear){
     }
     let events,failed=0;
     const path=id=>`site/v2/sports/soccer/${id}/scoreboard`;
-    const date=new Date(Date.now()+day*864e5).toLocaleDateString('en-CA',{timeZone:TZ}).replaceAll('-','');
+    const date=dateAtOffset(day).toLocaleDateString('en-CA').replaceAll('-','');
     if(view==='live'||league==='all'){
       const list=LEAGUES.slice(1);
       const all=await Promise.allSettled(list.map(async([id,name],order)=>
@@ -785,7 +792,7 @@ function render(){
   if(tables&&league==='all')league='eng.1';
   tabs($('leagues'),tables?LEAGUES.slice(1):LEAGUES,league,k=>{league=k;render();});
   tabs($('views'),VIEWS,view,k=>{view=k;render();});
-  tabs($('days'),DAYS.map(([k,label])=>[k,label+'\n'+new Date(Date.now()+k*864e5).toLocaleDateString('en-GB',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'})]),day,k=>{day=k;render();});
+  tabs($('days'),DAYS.map(([k,label])=>[k,label+'\n'+dateAtOffset(k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})]),day,k=>{day=k;render();});
   tabs($('bar'),BAR,view==='scorers'?'table':view,k=>{view=k;if(k==='matches')league='all';scrollTo(0,0);render();});
   decorate();
   $('tipspage').hidden=!tips;
@@ -827,7 +834,7 @@ $('test-alert').onclick=async()=>{
 async function loadTip(){
   try{
     const t=await (await fetch('tip.json',{cache:'no-store'})).json();
-    const today=new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+    const today=tipDataDate();
     if(t.date===today&&t.tip){
       const box=$('tip');
       box.textContent='';
