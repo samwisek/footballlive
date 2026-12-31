@@ -820,7 +820,8 @@ $('goal-alerts').onchange=e=>setAlertPreference('goals',e.target);
 $('kickoff-alerts').onchange=e=>setAlertPreference('kickoff',e.target);
 $('test-alert').onclick=async()=>{
   if(await requestNotificationPermission()&&notify('GoalPulse test alert','Your browser notifications are working.','goalpulse-test')){
-    setAlertStatus('Test alert sent. Alerts are enabled on this device.');
+    $('alert-settings').hidden=true;
+    $('bell').setAttribute('aria-expanded','false');
   }
 };
 async function loadTip(){
