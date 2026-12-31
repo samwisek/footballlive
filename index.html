@@ -198,6 +198,7 @@ tr:nth-child(even) td{background:var(--bg)}
 #favbtn[hidden]{display:none}
 #favbtn[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a00}
 .copyright{text-align:center;color:var(--mute);font-size:.75rem;padding:16px 0 8px}
+.copyright a{display:block;color:var(--pitch);margin-top:5px;font-weight:600}
 #alert-settings{margin:0 0 12px}
 #alert-settings h2{margin-bottom:4px}
 #alert-settings p{font-size:.82rem;color:var(--mute);margin:8px 0}
@@ -244,7 +245,7 @@ tr:nth-child(even) td{background:var(--bg)}
 <p id="note" role="status"></p>
 <main id="list"></main>
 <nav id="bar" aria-label="Main menu"></nav>
-<footer class="copyright">&copy; <span id="copyright-year"></span> GoalPulse. All rights reserved.</footer>
+<footer class="copyright">&copy; <span id="copyright-year"></span> GoalPulse. All rights reserved.<a href="premier-league.html">Premier League fixtures, results &amp; table</a></footer>
 <script>
 document.getElementById('copyright-year').textContent = new Date().getFullYear();
 const TIP_DATA_TIME_ZONE='Africa/Kampala';

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Premier League Fixtures, Results &amp; Table | GoalPulse</title>
+<meta name="description" content="Follow the Premier League with a live league table, recent results, upcoming fixtures and a standings snapshot. Kickoff times use your device's local time zone.">
+<link rel="canonical" href="https://goalpulselive.vercel.app/premier-league.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoalPulse">
+<meta property="og:title" content="Premier League Fixtures, Results &amp; Table | GoalPulse">
+<meta property="og:description" content="Premier League standings, recent results and upcoming fixtures, with kickoff times in your local time zone.">
+<meta property="og:url" content="https://goalpulselive.vercel.app/premier-league.html">
+<style>
+:root{--bg:#f2f5f3;--card:#fff;--ink:#0e1f17;--mute:#66786e;--line:#e1e8e4;--link:#0b7a45;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#08120d;--card:#111f18;--ink:#eef6f1;--mute:#8ea398;--line:#1f3329;--link:#3ddc8a;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.6 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:760px;margin:auto;padding:0 14px 32px}
+header{display:flex;align-items:center;gap:14px;color:#fff;margin:0 -14px 16px;padding:20px 18px;border-radius:0 0 22px 22px;background:linear-gradient(140deg,#11824c,#052b19)}
+header img{width:46px;height:46px;border-radius:14px}
+h1{font-size:1.35rem;line-height:1.2}
+header p{font-size:.85rem;opacity:.85}
+main{display:grid;gap:12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+h2{font-size:1.05rem;color:var(--link);margin-bottom:7px}
+p{margin:0 0 9px}
+p:last-child{margin-bottom:0}
+.muted,.source{color:var(--mute);font-size:.87rem}
+.table-wrap{overflow-x:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;min-width:500px;font-size:.9rem}
+th,td{text-align:left;padding:8px 7px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-size:.78rem}
+td:first-child,th:first-child{text-align:center;width:34px}
+.fixture{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fixture:last-child{border-bottom:0}
+.fixture-main{flex:1}
+.teams{font-weight:600}
+.preview{display:block;color:var(--mute);font-size:.82rem;margin-top:3px}
+.score{white-space:nowrap;font-weight:700}
+.kickoff{white-space:nowrap;color:var(--mute);font-size:.82rem;text-align:right}
+#analysis{padding-left:20px}
+#analysis li{margin:4px 0}
+button,.back{display:block;width:100%;text-align:center;border:0;border-radius:12px;background:#0b7a45;color:#fff;padding:12px;font:inherit;font-weight:700;text-decoration:none}
+a{color:var(--link)}
+.source{margin-top:9px}
+footer{text-align:center;color:var(--mute);font-size:.8rem;margin-top:16px}
+footer a{display:inline-block;margin:4px 8px}
+@media(max-width:480px){.fixture{align-items:flex-start;flex-direction:column;gap:3px}.kickoff{text-align:left}}
+</style>
+</head>
+<body>
+<header><img src="icon-192.png" alt=""><div><h1>Premier League hub</h1><p>Fixtures, results and standings in your local time</p></div></header>
+<main>
+<section>
+<h2>About the Premier League</h2>
+<p>The Premier League is England’s top-flight football competition. Its 20 clubs play each other home and away, making 38 league matches per club. A win is worth three points, a draw one point, and a loss no points.</p>
+<p>This hub brings the current table, recent scores and upcoming matches together. Match previews compare each club’s current position and points; result recaps summarize the final score. Kickoff times and dates are formatted using your device’s local time zone. Table and match data are supplied by ESPN.</p>
+</section>
+<section>
+<h2>Premier League table</h2>
+<p class="muted">Teams are ordered by the competition standings. P = matches played; GD = goal difference; Pts = points.</p>
+<div id="standings-status" class="muted" role="status">Loading the latest standings…</div>
+<div id="standings-table" class="table-wrap"></div>
+</section>
+<section>
+<h2>Table snapshot</h2>
+<p class="muted">A standings-based snapshot, refreshed with the table. It describes points gaps only and does not predict match outcomes.</p>
+<ul id="analysis"><li>Loading the current table snapshot…</li></ul>
+</section>
+<section>
+<h2>Recent results</h2>
+<p class="muted">Latest completed league matches in the recent date window.</p>
+<div id="recent-status" class="muted" role="status">Loading recent results…</div>
+<div id="recent-results"></div>
+</section>
+<section>
+<h2>Upcoming fixtures</h2>
+<p class="muted">Scheduled league matches in the coming weeks.</p>
+<div id="upcoming-status" class="muted" role="status">Loading upcoming fixtures…</div>
+<div id="upcoming-fixtures"></div>
+</section>
+<button id="refresh" type="button">Refresh match data</button>
+</main>
+<footer>
+<a href="./">GoalPulse live scores</a>
+<a href="privacy.html">Privacy policy</a>
+<div>&copy; <span id="copyright-year"></span> GoalPulse</div>
+</footer>
+<script>
+document.getElementById('copyright-year').textContent=new Date().getFullYear();
+const API='https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1';
+const localDateAtOffset=offset=>{
+  const date=new Date();
+  date.setHours(12,0,0,0);
+  date.setDate(date.getDate()+offset);
+  return date;
+};
+let currentStandings=[];
+const apiDate=date=>date.toLocaleDateString('en-CA').replaceAll('-','');
+const stat=(entry,name)=>Number(entry.stats?.find(item=>item.name===name)?.value)||0;
+const element=(tag,className,text)=>{
+  const node=document.createElement(tag);
+  if(className)node.className=className;
+  if(text!==undefined)node.textContent=text;
+  return node;
+};
+const dateTime=date=>new Date(date).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+async function getJSON(url){
+  const response=await fetch(url);
+  if(!response.ok)throw new Error(`Request failed (${response.status})`);
+  return response.json();
+}
+function standingsEntries(data){
+  return (data.children||[]).flatMap(group=>group.standings?.entries||[])
+    .sort((a,b)=>stat(a,'rank')-stat(b,'rank'));
+}
+function renderTable(entries){
+  const target=document.getElementById('standings-table');
+  target.textContent='';
+  if(!entries.length)throw new Error('No standings are available.');
+  const table=element('table');
+  const head=element('thead');
+  const header=element('tr');
+  for(const label of ['#','Club','P','GD','Pts'])header.append(element('th','',label));
+  head.append(header);
+  const body=element('tbody');
+  entries.forEach((entry,index)=>{
+    const row=element('tr');
+    for(const value of [index+1,entry.team.shortDisplayName||entry.team.displayName,stat(entry,'gamesPlayed'),stat(entry,'pointDifferential'),stat(entry,'points')]){
+      row.append(element('td','',value));
+    }
+    body.append(row);
+  });
+  table.append(head,body);
+  target.append(table);
+  document.getElementById('standings-status').textContent=`${entries.length} clubs · Updated ${new Date().toLocaleTimeString()}.`;
+}
+function renderAnalysis(entries){
+  const target=document.getElementById('analysis');
+  target.textContent='';
+  if(entries.length<2){target.append(element('li','','Not enough standings data for a points comparison.'));return;}
+  const leader=entries[0],runnerUp=entries[1];
+  const leadGap=stat(leader,'points')-stat(runnerUp,'points');
+  target.append(element('li','',leadGap===0
+    ?`${leader.team.displayName} and ${runnerUp.team.displayName} are level on points at the top of the table.`
+    :`${leader.team.displayName} lead the table by ${leadGap} point${leadGap===1?'':'s'} over ${runnerUp.team.displayName}.`));
+  if(entries.length>=5){
+    const gap=stat(entries[3],'points')-stat(entries[4],'points');
+    target.append(element('li','',gap===0
+      ?`${entries[3].team.displayName} and ${entries[4].team.displayName} are level on points around fourth place.`
+      :`${gap} point${gap===1?'':'s'} separate fourth place, ${entries[3].team.displayName}, from fifth place, ${entries[4].team.displayName}.`));
+  }
+  if(entries.length>=18){
+    const gap=stat(entries[16],'points')-stat(entries[17],'points');
+    target.append(element('li','',gap===0
+      ?`The 17th- and 18th-placed clubs are level on points at the current relegation line.`
+      :`${Math.abs(gap)} point${Math.abs(gap)===1?'':'s'} separate 17th and 18th place at the current relegation line.`));
+  }
+}
+function eventSides(event){
+  return [...(event.competitions?.[0]?.competitors||[])].sort((a,b)=>a.homeAway==='home'?-1:1);
+}
+function renderEventList(events,targetId,statusId,state,entries=[]){
+  const target=document.getElementById(targetId);
+  target.textContent='';
+  const matches=events.filter(event=>event.status?.type?.state===state&&eventSides(event).length===2)
+    .sort((a,b)=>state==='post'?b.date.localeCompare(a.date):a.date.localeCompare(b.date))
+    .slice(0,8);
+  if(!matches.length){
+    document.getElementById(statusId).textContent=state==='post'?'No completed matches in this date window.':'No upcoming fixtures found in this date window.';
+    return;
+  }
+  for(const event of matches){
+    const [home,away]=eventSides(event);
+    const row=element('article','fixture');
+    const main=element('div','fixture-main');
+    main.append(element('span','teams',`${home.team.displayName} vs ${away.team.displayName}`));
+    const homeGoals=Number(home.score)||0,awayGoals=Number(away.score)||0;
+    if(state==='post'){
+      const recap=homeGoals===awayGoals
+        ?`${home.team.displayName} and ${away.team.displayName} shared the points in a ${homeGoals}–${awayGoals} draw.`
+        :`${homeGoals>awayGoals?home.team.displayName:away.team.displayName} won ${homeGoals}–${awayGoals}.`;
+      main.append(element('span','preview',recap));
+    }else{
+      const entryFor=team=>team.id==null?undefined:entries.find(entry=>String(entry.team.id)===String(team.id));
+      const homeEntry=entryFor(home.team);
+      const awayEntry=entryFor(away.team);
+      const preview=homeEntry&&awayEntry
+        ?`Current positions ${entries.indexOf(homeEntry)+1} and ${entries.indexOf(awayEntry)+1}; ${Math.abs(stat(homeEntry,'points')-stat(awayEntry,'points'))} points separate the clubs.`
+        :'See the table above for the clubs’ current positions.';
+      main.append(element('span','preview',preview));
+    }
+    row.append(main,element('span','score',state==='post'?`${homeGoals} – ${awayGoals}`:'vs'));
+    const kickoff=element('time','kickoff',dateTime(event.date));
+    kickoff.dateTime=event.date;
+    row.append(kickoff);
+    target.append(row);
+  }
+  document.getElementById(statusId).textContent=`Showing ${matches.length} ${state==='post'?'recent result':'upcoming fixture'}${matches.length===1?'':'s'}.`;
+}
+async function load(){
+  const start=apiDate(localDateAtOffset(-14));
+  const end=apiDate(localDateAtOffset(21));
+  currentStandings=[];
+  document.getElementById('standings-status').textContent='Loading the latest standings…';
+  document.getElementById('recent-status').textContent='Loading recent results…';
+  document.getElementById('upcoming-status').textContent='Loading upcoming fixtures…';
+  const results=await Promise.allSettled([
+    getJSON('https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings'),
+    getJSON(`${API}/scoreboard?dates=${start}-${end}&limit=100`)
+  ]);
+  if(results[0].status==='fulfilled'){
+    try{
+      const entries=standingsEntries(results[0].value);
+      renderTable(entries);
+      renderAnalysis(entries);
+      currentStandings=entries;
+    }catch(error){
+      document.getElementById('standings-status').textContent='Standings could not be displayed right now.';
+      document.getElementById('analysis').textContent='A table snapshot is unavailable until standings load.';
+    }
+  }else{
+    document.getElementById('standings-status').textContent='Standings are unavailable right now. Please try again later.';
+    document.getElementById('analysis').textContent='A table snapshot is unavailable until standings load.';
+  }
+  if(results[1].status==='fulfilled'){
+    const events=results[1].value.events||[];
+    renderEventList(events,'recent-results','recent-status','post');
+    renderEventList(events,'upcoming-fixtures','upcoming-status','pre',currentStandings);
+  }else{
+    document.getElementById('recent-status').textContent='Recent results are unavailable right now. Please try again later.';
+    document.getElementById('upcoming-status').textContent='Upcoming fixtures are unavailable right now. Please try again later.';
+  }
+}
+document.getElementById('refresh').addEventListener('click',load);
+load().catch(error=>{
+  console.error('Could not load the Premier League hub:',error);
+  for(const id of ['standings-status','recent-status','upcoming-status']){
+    document.getElementById(id).textContent='League data could not be loaded. Check your connection and try again.';
+  }
+});
+</script>
+</body>
+</html>
