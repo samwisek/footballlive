@@ -197,6 +197,7 @@ tr:nth-child(even) td{background:var(--bg)}
 #favbtn{display:block;margin:10px auto 0;font-size:.85rem;font-weight:600;padding:8px 16px;border-radius:999px}
 #favbtn[hidden]{display:none}
 #favbtn[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#241a00}
+.copyright{text-align:center;color:var(--mute);font-size:.75rem;padding:16px 0 8px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;600;700&display=swap">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3672609553735250" crossorigin="anonymous"></script>
@@ -229,7 +230,9 @@ tr:nth-child(even) td{background:var(--bg)}
 <p id="note" role="status"></p>
 <main id="list"></main>
 <nav id="bar" aria-label="Main menu"></nav>
+<footer class="copyright">&copy; <span id="copyright-year"></span> GoalPulse. All rights reserved.</footer>
 <script>
+document.getElementById('copyright-year').textContent = new Date().getFullYear();
 const TZ='Africa/Kampala';
 const LEAGUES=[['all','All'],['eng.1','Premier League'],['esp.1','La Liga'],['ita.1','Serie A'],['ger.1','Bundesliga'],['uefa.champions','Champions League'],['uefa.europa','Europa League'],['fra.1','Ligue 1'],['caf.champions','CAF Champions League'],['ksa.1','Saudi Pro League'],['uefa.europa.conf','Conference League'],['eng.2','Championship'],['eng.fa','FA Cup'],['eng.league_cup','Carabao Cup'],['esp.copa_del_rey','Copa del Rey'],['ned.1','Netherlands'],['por.1','Portugal'],['tur.1','Turkey'],['bel.1','Belgium'],['sco.1','Scotland'],['caf.nations','AFCON'],['caf.confed','CAF Confederation Cup'],['rsa.1','South Africa'],['usa.1','MLS'],['mex.1','Mexico'],['bra.1','Brazil'],['arg.1','Argentina'],['esp.2','La Liga 2'],['ita.2','Serie B'],['ger.2','2. Bundesliga'],['fra.2','Ligue 2'],['eng.3','League One'],['eng.4','League Two'],['eng.5','National League'],['gre.1','Greece'],['aut.1','Austria'],['sui.1','Switzerland'],['den.1','Denmark'],['nor.1','Norway'],['swe.1','Sweden'],['rus.1','Russia'],['jpn.1','Japan'],['chn.1','China'],['aus.1','Australia'],['ind.1','India'],['col.1','Colombia'],['chi.1','Chile'],['per.1','Peru'],['uru.1','Uruguay'],['conmebol.libertadores','Libertadores'],['conmebol.sudamericana','Sudamericana'],['uefa.nations','Nations League'],['fifa.world','World Cup'],['fifa.cwc','Club World Cup']];
 let logos={};
