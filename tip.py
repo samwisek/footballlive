@@ -79,9 +79,39 @@ def hit(kind, h, a):
 
 active = {s["key"] for s in get(f"{BASE}/?apiKey={KEY}") if s["active"]}
 
-# 1. mark past tips won or lost
+# Keep each distinct published slip set so daily refreshes do not erase old picks.
+slip_history = load("slip-history.json", [])
+if not isinstance(slip_history, list):
+    raise ValueError("slip-history.json must contain a list")
+current_slip = load("slip.json", {})
+if current_slip.get("date") and current_slip.get("slips"):
+    fingerprint = json.dumps(current_slip["slips"], sort_keys=True)
+    if not any(
+        entry.get("date") == current_slip["date"]
+        and json.dumps(entry.get("slips", []), sort_keys=True) == fingerprint
+        for entry in slip_history
+    ):
+        slip_history.append({
+            "date": current_slip["date"],
+            "updated": now.isoformat(),
+            "slips": current_slip["slips"],
+        })
+
+# 1. mark past free tips and archived slip picks won or lost
 results = load("results.json", [])
-for league in {r["league"] for r in results if r["result"] == "pending"}:
+pending_slip_picks = [
+    pick
+    for snapshot in slip_history
+    for slip in snapshot.get("slips", [])
+    for pick in slip.get("picks", [])
+    if pick.get("result") == "pending" and pick.get("id") and pick.get("league")
+]
+score_leagues = {
+    item["league"]
+    for item in results
+    if item["result"] == "pending"
+} | {pick["league"] for pick in pending_slip_picks}
+for league in score_leagues:
     try:
         games = {g["id"]: g for g in get(f"{BASE}/{league}/scores/?apiKey={KEY}&daysFrom=3")}
     except OSError:
@@ -93,6 +123,17 @@ for league in {r["league"] for r in results if r["result"] == "pending"}:
             h, a = goals[g["home_team"]], goals[g["away_team"]]
             kind = r.get("kind") or ("h" if r["team"] == g["home_team"] else "a")
             r["result"] = "won" if hit(kind, h, a) else "lost"
+    for pick in pending_slip_picks:
+        if pick["league"] != league:
+            continue
+        game = games.get(pick["id"])
+        if not (game and game["completed"] and game["scores"]):
+            continue
+        goals = {score["name"]: int(score["score"]) for score in game["scores"]}
+        if game["home_team"] not in goals or game["away_team"] not in goals:
+            continue
+        result = hit(pick["kind"], goals[game["home_team"]], goals[game["away_team"]])
+        pick["result"] = "won" if result else "lost"
 
 # 2. rate every market in today's matches
 picks, chances = [], []
@@ -153,7 +194,8 @@ def best(rule, count):
 def show(x):
     return {"match": f'{x["match"]} ({x["time"]})', "tip": x["label"],
             "odds": ("about " if x["approx"] else "") + f'{x["odds"]:.2f}',
-            "chance": round(100 * x["p"])}
+            "chance": round(100 * x["p"]), "id": x["id"], "league": x["league"],
+            "kind": x["kind"], "result": "pending"}
 
 slips = []
 for name, rule in [("Safer slip", lambda x: x["p"] >= 0.65 and x["odds"] >= 1.2),
@@ -180,6 +222,19 @@ if not (old.get("date") == today and old.get("odds")):
                           "tip": "No match is strong enough.", "odds": ""})
 
 save("slip.json", {"date": today, "slips": slips})
+if slips:
+    fingerprint = json.dumps(slips, sort_keys=True)
+    if not any(
+        entry.get("date") == today
+        and json.dumps(entry.get("slips", []), sort_keys=True) == fingerprint
+        for entry in slip_history
+    ):
+        slip_history.append({
+            "date": today,
+            "updated": now.isoformat(),
+            "slips": slips,
+        })
 save("odds.json", chances)
 save("results.json", results)
+save("slip-history.json", slip_history)
 print(len(picks), "options rated,", sum(x["checked"] for x in picks), "checked against team records")

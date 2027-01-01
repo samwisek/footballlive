@@ -185,6 +185,8 @@ tr:nth-child(even) td{background:var(--bg)}
 .panel .leg div{margin:0}
 .leg small{display:block;color:var(--mute);font-size:.75rem}
 .panel div.tfoot{margin:0;padding:9px 12px;text-align:center;font-size:.8rem;color:var(--mute);background:var(--bg)}
+.history-date{width:100%;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+.history-update{font-size:.78rem;color:var(--mute);margin:12px 0 4px}
 .panel div.record{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .panel .record div{background:var(--bg);border-radius:12px;padding:10px;margin:0}
 .record b{display:block;font:700 1.7rem 'Barlow Condensed',system-ui,sans-serif}
@@ -228,6 +230,7 @@ tr:nth-child(even) td{background:var(--bg)}
 </section>
 <details class="panel" open><summary>Today’s bet slips</summary><div id="slip">No slip yet today.</div></details>
 <details class="panel" open><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
+<details class="panel"><summary>Bet slip history</summary><p id="slip-history-status" class="muted">Loading archived slips…</p><div id="slip-history"></div></details>
 </div>
 <div id="about" hidden>
 <div class="panel"><h2>About GoalPulse</h2><p>GoalPulse shows football live scores, results, fixtures, league tables and top scorers for football fans. Kickoff times are automatically shown in your device’s local time zone.</p></div>
@@ -407,8 +410,8 @@ function history(box,d,sides){
   }
 }
 async function loadExtra(){
-  const file=async n=>{try{return await (await fetch(n,{cache:'no-store'})).json();}catch(e){return null;}};
-  const [o,slip,res]=await Promise.all(['odds.json','slip.json','results.json'].map(file));
+  const file=async n=>{try{return await (await fetch(n,{cache:'no-store'})).json();}catch(e){return n==='slip-history.json'?{failed:true}:null;}};
+  const [o,slip,res,history]=await Promise.all(['odds.json','slip.json','results.json','slip-history.json'].map(file));
   odds=o||[];
   const today=tipDataDate();
   if(slip?.date===today&&slip.slips?.length){
@@ -429,6 +432,7 @@ async function loadExtra(){
       $('slip').append(card);
     }
   }
+  renderSlipHistory(history);
   if(res?.length){
     $('results').textContent='';
     const count=r=>res.filter(x=>x.result===r).length;
@@ -450,6 +454,61 @@ async function loadExtra(){
       $('results').append(leg);
     }
   }
+}
+function renderSlipHistory(history){
+  const target=$('slip-history');
+  target.textContent='';
+  if(history?.failed){
+    $('slip-history-status').textContent='Could not load archived slips. Check your connection and try again later.';
+    return;
+  }
+  if(!Array.isArray(history)||!history.length){
+    $('slip-history-status').textContent='No archived slips yet. New published slips will appear here.';
+    return;
+  }
+  const entries=[...history].sort((a,b)=>b.date.localeCompare(a.date)||String(b.updated||'').localeCompare(String(a.updated||'')));
+  const dates=[...new Set(entries.map(entry=>entry.date))];
+  const picker=el('select','history-date');
+  picker.setAttribute('aria-label','Choose a date in bet slip history');
+  for(const date of dates){
+    const option=el('option','',`${date} · ${entries.filter(entry=>entry.date===date).length} update${entries.filter(entry=>entry.date===date).length===1?'':'s'}`);
+    option.value=date;
+    picker.append(option);
+  }
+  target.append(picker);
+  const renderDate=()=>{
+    target.querySelectorAll('.history-items').forEach(node=>node.remove());
+    const items=el('div','history-items');
+    for(const entry of entries.filter(item=>item.date===picker.value)){
+      const update=el('p','history-update',entry.updated?`Published ${new Date(entry.updated).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`:'Archived slip set');
+      items.append(update);
+      for(const slip of entry.slips||[]){
+        const card=el('div','ticket');
+        const picks=slip.picks||[];
+        const outcomes=picks.map(pick=>pick.result);
+        const untracked=picks.some(pick=>!pick.id||!pick.kind||!pick.league);
+        const status=untracked?'Not tracked':outcomes.includes('lost')?'Lost':outcomes.length&&outcomes.every(result=>result==='won')?'Won':'Pending';
+        const heading=el('div','thead');
+        heading.append(el('b','',slip.name),el('span','chip gold',`Odds ${slip.total}`),el('span','chip',status));
+        card.append(heading);
+        for(const pick of picks){
+          const result=pick.result==='won'?['W','win']:pick.result==='lost'?['L','loss']:pick.id?['…','']:['?',''];
+          const leg=el('div','leg');
+          const details=el('div');
+          details.append(el('b','',pick.tip||'Pick'),el('small','',`${pick.match||''} · ${pick.odds||''}${pick.chance!=null?` · Est. ${pick.chance}%`:''}`));
+          leg.append(el('i','badge2 '+result[1],result[0]),details);
+          card.append(leg);
+        }
+        card.append(el('div','tfoot',untracked?'Archived before per-pick result tracking was enabled.':`Chance all picks win when published: about ${slip.chance}%.`));
+        items.append(card);
+      }
+    }
+    target.append(items);
+  };
+  picker.addEventListener('change',renderDate);
+  picker.value=dates[0];
+  $('slip-history-status').textContent=`${history.length} archived slip update${history.length===1?'':'s'} · select a date to review each published set.`;
+  renderDate();
 }
 function teamsHead(sec,sides){
   const head=el('div','heads');
