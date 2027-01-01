@@ -228,7 +228,7 @@ tr:nth-child(even) td{background:var(--bg)}
 <a href="https://wa.me/256794613663?text=Hello%2C%20I%20want%20VIP%20tips" target="_blank" rel="noopener">Get VIP tips on WhatsApp</a>
 <small>18+ only. No tip is guaranteed. Bet only what you can afford to lose.</small>
 </section>
-<details class="panel" open><summary>Today’s bet slips</summary><div id="slip">No slip yet today.</div></details>
+<details class="panel" open><summary>Today’s bet slips</summary><p id="slip-status" class="muted"></p><div id="slip">No slip published for today yet.</div></details>
 <details class="panel" open><summary>Free tip results</summary><div id="results">Results will appear after the first tips finish.</div></details>
 <details class="panel"><summary>Bet slip history</summary><p id="slip-history-status" class="muted">Loading archived slips…</p><div id="slip-history"></div></details>
 </div>
@@ -414,9 +414,20 @@ async function loadExtra(){
   const [o,slip,res,history]=await Promise.all(['odds.json','slip.json','results.json','slip-history.json'].map(file));
   odds=o||[];
   const today=tipDataDate();
-  if(slip?.date===today&&slip.slips?.length){
-    $('slip').textContent='';
-    for(const sl of slip.slips){
+  let todaysSlips=slip?.date===today&&slip.slips?.length?slip.slips:[];
+  let showingArchive=false;
+  if(!todaysSlips.length&&Array.isArray(history)){
+    const archived=history.filter(entry=>entry.date===today&&entry.slips?.length)
+      .sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')));
+    if(archived.length){
+      todaysSlips=archived[0].slips;
+      showingArchive=true;
+    }
+  }
+  $('slip').textContent='';
+  $('slip-status').textContent=showingArchive?'Showing the latest saved slips for today; no new picks qualified on the latest refresh.':'';
+  if(todaysSlips.length){
+    for(const sl of todaysSlips){
       const card=el('div','ticket');
       const top=el('div','thead');
       top.append(el('b','',sl.name),el('span','chip gold','Odds '+sl.total));
@@ -431,6 +442,8 @@ async function loadExtra(){
       card.append(el('div','tfoot',`Chance all picks win: about ${sl.chance}%`));
       $('slip').append(card);
     }
+  }else{
+    $('slip').textContent='No qualifying slips are available for today yet.';
   }
   renderSlipHistory(history);
   if(res?.length){

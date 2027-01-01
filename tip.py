@@ -232,6 +232,17 @@ if not (old.get("date") == today and old.get("odds")):
         save("tip.json", {"date": today, "match": "No pick today",
                           "tip": "No match is strong enough.", "odds": ""})
 
+if not slips:
+    if current_slip.get("date") == today and current_slip.get("slips"):
+        slips = current_slip["slips"]
+        print("No new slips qualified; keeping today's previously published slips")
+    else:
+        today_archives = [entry for entry in slip_history if entry.get("date") == today and entry.get("slips")]
+        if today_archives:
+            latest = max(today_archives, key=lambda entry: entry.get("updated", ""))
+            slips = latest["slips"]
+            print("No new slips qualified; restoring today's latest archived slips")
+
 save("slip.json", {"date": today, "slips": slips})
 if slips:
     fingerprint = slip_fingerprint(slips)
