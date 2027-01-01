@@ -77,6 +77,17 @@ def hit(kind, h, a):
         return h + a > float(kind[1:]) if kind[0] == "o" else h + a < float(kind[1:])
     return {"h": h > a, "a": a > h, "1x": h >= a, "x2": a >= h}[kind]
 
+def slip_fingerprint(slips):
+    normalized = []
+    for slip in slips:
+        item = dict(slip)
+        item["picks"] = [
+            {key: value for key, value in pick.items() if key != "result"}
+            for pick in slip.get("picks", [])
+        ]
+        normalized.append(item)
+    return json.dumps(normalized, sort_keys=True)
+
 active = {s["key"] for s in get(f"{BASE}/?apiKey={KEY}") if s["active"]}
 
 # Keep each distinct published slip set so daily refreshes do not erase old picks.
@@ -85,10 +96,10 @@ if not isinstance(slip_history, list):
     raise ValueError("slip-history.json must contain a list")
 current_slip = load("slip.json", {})
 if current_slip.get("date") and current_slip.get("slips"):
-    fingerprint = json.dumps(current_slip["slips"], sort_keys=True)
+    fingerprint = slip_fingerprint(current_slip["slips"])
     if not any(
         entry.get("date") == current_slip["date"]
-        and json.dumps(entry.get("slips", []), sort_keys=True) == fingerprint
+        and slip_fingerprint(entry.get("slips", [])) == fingerprint
         for entry in slip_history
     ):
         slip_history.append({
@@ -223,10 +234,10 @@ if not (old.get("date") == today and old.get("odds")):
 
 save("slip.json", {"date": today, "slips": slips})
 if slips:
-    fingerprint = json.dumps(slips, sort_keys=True)
+    fingerprint = slip_fingerprint(slips)
     if not any(
         entry.get("date") == today
-        and json.dumps(entry.get("slips", []), sort_keys=True) == fingerprint
+        and slip_fingerprint(entry.get("slips", [])) == fingerprint
         for entry in slip_history
     ):
         slip_history.append({
